@@ -1,0 +1,22 @@
+{
+  "name": "capinaut",
+  "description": "Capinaut Harness Pack: fundamental research skills, Data Provider connections and the research folder format for stock harnesses.",
+  "owner": {
+    "name": "Capinaut",
+    "url": "https://github.com/capinaut"
+  },
+  "metadata": {
+    "description": "Capinaut Harness Pack marketplace",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "capinaut",
+      "source": "./plugins/capinaut",
+      "description": "Fundamental research flow for Claude Code: deep-dive, thesis, monitor, decision, comps and memo skills with mandatory citations, plus the CEEWire Data Provider connection.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "tags": ["finance", "research", "equities", "mcp", "capinaut"]
+    }
+  ]
+}

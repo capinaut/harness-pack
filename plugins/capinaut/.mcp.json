@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ceewire": {
+      "type": "http",
+      "url": "https://mcp.ceewire.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CEEWIRE_API_KEY}"
+      }
+    }
+  }
+}

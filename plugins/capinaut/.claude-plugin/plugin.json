@@ -1,0 +1,14 @@
+{
+  "name": "capinaut",
+  "displayName": "Capinaut Harness Pack",
+  "version": "0.1.0",
+  "description": "Fundamental research skills (deep-dive, thesis, monitor, decision, comps, memo) that follow the Capinaut research folder format and citation syntax v0, with the CEEWire Data Provider connection (Capinaut Data Provider Protocol 0.x).",
+  "author": {
+    "name": "Capinaut",
+    "url": "https://github.com/capinaut"
+  },
+  "homepage": "https://github.com/capinaut/harness-pack",
+  "repository": "https://github.com/capinaut/harness-pack",
+  "license": "Apache-2.0",
+  "keywords": ["finance", "research", "equities", "citations", "mcp", "capinaut"]
+}
