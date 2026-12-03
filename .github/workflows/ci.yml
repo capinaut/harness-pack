@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22.18', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Validate manifests, skills, methods and the example folder
+        run: node scripts/validate.ts
+      - name: Installer tests
+        working-directory: installer
+        run: npm test
+      - name: Check the example research folder
+        run: node installer/bin/capinaut.js check examples/research
+      - name: Packed installer runs from node_modules
+        run: |
+          cd installer && npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke" && npm init -y > /dev/null
+          npm install "$RUNNER_TEMP"/capinaut-*.tgz
+          npx capinaut --version
+          npx capinaut init research && npx capinaut check research
+          npx capinaut install --harness codex --dir research --no-prompt
+          test -f research/.agents/skills/deep-dive/SKILL.md
+          grep -q 'bearer_token_env_var = "CEEWIRE_API_KEY"' research/.codex/config.toml
