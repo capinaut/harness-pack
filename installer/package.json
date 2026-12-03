@@ -1,0 +1,36 @@
+{
+  "name": "capinaut",
+  "version": "0.1.0",
+  "description": "Capinaut Harness Pack installer: fundamental research skills, Data Provider connections and research folders for Claude Code, Codex and other harnesses.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "capinaut": "bin/capinaut.js"
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "assets/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "prepack": "node scripts/prepack.ts",
+    "postpack": "node scripts/prepack.ts --clean"
+  },
+  "capinaut": {
+    "protocol": "0.x",
+    "format": "capinaut-research-folder/0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/capinaut/harness-pack.git",
+    "directory": "installer"
+  },
+  "homepage": "https://github.com/capinaut/harness-pack#readme",
+  "keywords": ["capinaut", "claude-code", "codex", "skills", "mcp", "finance", "research"]
+}
