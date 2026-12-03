@@ -4,7 +4,9 @@ Fundamental equity research in the harness you already use (Claude Code, Codex),
 
 The Harness Pack is what installs into a **stock harness**:
 
-1. **Data Provider connections.** CEEWire (Central and Eastern Europe and Turkey; remote, with your key), via the open [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.x. The Capinaut EDGAR reference provider follows when it ships ([docs/providers.md](docs/providers.md)).
+1. **Data Provider connections**, via the open [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.x ([docs/providers.md](docs/providers.md)):
+   - `ceewire`: CEEWire, Central and Eastern Europe and Turkey. Remote, with your key (`CEEWIRE_API_KEY`).
+   - `sec`: Capinaut EDGAR, US companies from SEC filings. Free and local: the harness runs it with [uv](https://docs.astral.sh/uv/)'s `uvx`, and it needs your SEC identity (`CAPINAUT_EDGAR_IDENTITY`, your name and email).
 2. **Skills that follow the research flow**, in the open `SKILL.md` standard:
 
    | Skill | What it does | Writes |
@@ -33,21 +35,23 @@ Then, in a terminal:
 
 ```sh
 export CEEWIRE_API_KEY=...        # add to your shell profile; Claude Code expands ${CEEWIRE_API_KEY}
+export CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com"   # SEC's User-Agent rule; needs uv installed
 npx capinaut init ~/research      # research folder: AGENTS.md/CLAUDE.md, Methods, Mandates, permission rules
 cd ~/research && claude
 ```
 
-and run `/capinaut:deep-dive MICB Banks Research v1`, then `/capinaut:thesis MICB`. The CEEWire tools appear as `mcp__plugin_capinaut_ceewire__*`.
+and run `/capinaut:deep-dive MICB Banks Research v1`, then `/capinaut:thesis MICB` (or a US company, e.g. `/capinaut:deep-dive AAPL`). The tools appear as `mcp__plugin_capinaut_ceewire__*` and `mcp__plugin_capinaut_sec__*`. You need only the variables for the providers you use.
 
 Start Claude Code from the research folder root. The permission rules in `.claude/settings.json` are anchored (`/dossiers/*/thesis*.md`) to the folder Claude Code was started in. They let the agent write notes, calcs and proposals, and deny it `thesis.md`, `decisions/`, `methods/`, `mandates/` and your `notes/`.
 
-Without the marketplace: `npx capinaut install --harness claude` copies the skills to `~/.claude/skills/` (invoked as `/deep-dive` …) and adds the connection to `~/.claude.json`.
+Without the marketplace: `npx capinaut install --harness claude` copies the skills to `~/.claude/skills/` (invoked as `/deep-dive` …) and adds both connections to `~/.claude.json` (`--providers ceewire` or `--providers sec` for one).
 
 ## Quick start: Codex
 
 ```sh
-npx capinaut install --harness codex   # skills → ~/.agents/skills, connection → ~/.codex/config.toml
+npx capinaut install --harness codex   # skills → ~/.agents/skills, connections → ~/.codex/config.toml
 export CEEWIRE_API_KEY=...             # Codex reads it via bearer_token_env_var
+export CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com"   # forwarded to the sec server via env_vars
 npx capinaut init ~/research
 cd ~/research && codex
 ```
@@ -59,16 +63,17 @@ cd ~/research && codex
 `capinaut` is an npm package in [installer/](installer/). It is written in TypeScript and needs no build step to develop: Node ≥ 22.18 runs the sources directly.
 
 ```text
-capinaut install    --harness <claude|codex> [--scope user|project] [--dir <path>] [--force] [--no-prompt]
-capinaut uninstall  --harness <claude|codex> [--scope …] [--dir …] [--all]
+capinaut install    --harness <claude|codex> [--scope user|project] [--dir <path>] [--providers ceewire,sec] [--force] [--no-prompt]
+capinaut uninstall  --harness <claude|codex> [--scope …] [--dir …] [--providers ceewire,sec] [--all]
 capinaut add-skills <git-url|owner/repo|folder> --harness <claude|codex> [--only a,b] [--path sub/dir]
 capinaut init       <folder> [--force]
 capinaut check      <folder|file>
 ```
 
-- **The key is never written in plaintext into a config or a project.** Configs reference `CEEWIRE_API_KEY` (`${CEEWIRE_API_KEY}` in Claude Code, `bearer_token_env_var` in Codex). If the variable isn't set, `install` offers to store a pasted key in `~/.config/capinaut/env` (mode 600) for your shell profile to source. It refuses to put that file inside the project folder.
+- **The key and the SEC identity are never written into a config or a project.** Configs reference `CEEWIRE_API_KEY` (`${CEEWIRE_API_KEY}` in Claude Code, `bearer_token_env_var` in Codex) and `CAPINAUT_EDGAR_IDENTITY` (`${CAPINAUT_EDGAR_IDENTITY}` in Claude Code, `env_vars` in Codex). If a variable isn't set, `install` offers to store the value you type in `~/.config/capinaut/env` (mode 600) for your shell profile to source. It refuses to put that file inside the project folder.
+- **One source for the connections.** The installer reads `plugins/capinaut/.mcp.json`, so the plugin and the installer write the same servers. `--providers` picks which (default: all). `install` warns when `uvx` isn't on your `PATH`.
 - **Skills from anywhere.** `add-skills` copies every `SKILL.md` skill it finds in a git repository or folder, for example Anthropic's skills or your own: `npx capinaut add-skills anthropics/skills --only xlsx`. It records what it installed in `.capinaut-skills.json` in the skills folder. It never overwrites a skill folder it didn't install (unless you pass `--force`), and `uninstall` removes only the pack's skills unless you pass `--all`.
-- **Idempotent.** Re-running `install` changes nothing. The Codex connection is a marked block in `config.toml`, and the rest of your config is left byte-for-byte.
+- **Idempotent.** Re-running `install` changes nothing. Each Codex connection is a marked block in `config.toml`, and the rest of your config is left byte-for-byte.
 - **Planned harnesses:** Antigravity, Grok Build and T3 Code settings aren't implemented yet. Until they are, copy `plugins/capinaut/skills/*` into the harness's skills folder and add the MCP connection by hand. T3 Code already runs Claude Code and Codex with the skills and connection installed above.
 
 ## Research folder format
@@ -109,7 +114,7 @@ Run `/monitor` on demand, or on a schedule with T3 Code's scheduled tasks, `/loo
 | Path | Contents |
 |---|---|
 | `.claude-plugin/marketplace.json` | Claude Code marketplace listing one plugin, `capinaut` |
-| `plugins/capinaut/` | The plugin: `.claude-plugin/plugin.json`, `.mcp.json` (CEEWire), `skills/`, the **single source of the skills** |
+| `plugins/capinaut/` | The plugin: `.claude-plugin/plugin.json`, `.mcp.json` (the `ceewire` and `sec` connections, also read by the installer), `skills/`, the **single source of the skills** |
 | `installer/` | The `capinaut` npm package. `npm pack` strips types into `dist/` and copies the content into `assets/` (neither is checked in) |
 | `instructions/AGENTS.md` | Standing instructions (also usable as a CLAUDE.md section) |
 | `methods/`, `mandates/` | Methods, Playbooks, Mandates |

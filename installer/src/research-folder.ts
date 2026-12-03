@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { contentRoot } from './content.ts';
+import { contentRoot, providerConnections } from './content.ts';
 
 export const FORMAT_ID = 'capinaut-research-folder/0';
 
@@ -43,10 +43,10 @@ export function claudeSettings() {
   return {
     permissions: {
       allow: [
-        // Data Provider tools are read-only by protocol. The second name is the
-        // same connection when it comes from the capinaut plugin.
-        'mcp__ceewire',
-        'mcp__plugin_capinaut_ceewire',
+        // Data Provider tools are read-only by protocol: mcp__ceewire,
+        // mcp__plugin_capinaut_ceewire, mcp__sec, mcp__plugin_capinaut_sec. The
+        // plugin_ name is the same connection when it comes from the capinaut plugin.
+        ...providerConnections().flatMap((c) => [`mcp__${c.name}`, `mcp__plugin_capinaut_${c.name}`]),
         'Read',
         'Grep',
         'Glob',

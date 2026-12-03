@@ -16,7 +16,7 @@ Follow the research folder's standing instructions (`AGENTS.md`; `CLAUDE.md` imp
 - Data Provider tools first; web only for gaps, labelled `provider=web`.
 - You write notes, calcs and proposals. You never write `thesis.md`, `decisions/`, `methods/`, `mandates/` or the top-level `notes/`.
 
-Data Provider tools are named here by their protocol names (`resolve`, `get_facts`, …). Your harness shows them prefixed by the connection name, for example `mcp__ceewire__get_facts`, or `mcp__plugin_capinaut_ceewire__get_facts` when the connection comes from the Capinaut plugin.
+Data Provider tools are named here by their protocol names (`resolve`, `get_facts`, …). Your harness shows them prefixed by the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut EDGAR: US companies), for example `mcp__ceewire__get_facts` or `mcp__sec__get_facts`, or `mcp__plugin_capinaut_ceewire__get_facts` / `mcp__plugin_capinaut_sec__get_facts` when the connection comes from the Capinaut plugin.
 
 If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user to run `npx capinaut init .` first (or to point you at the research folder), and stop.
 
@@ -27,7 +27,7 @@ If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user t
 3. **Read** the Method file (its `playbooks:` list, in order, and `default_mandate`), each Playbook, and the Mandate. The Playbook sets the scope and the output structure; follow it. The Mandate tells you what matters to this investor.
 4. **Find or create the Dossier.**
    - Look for `dossiers/<ID>/dossier.md` by ticker or name.
-   - If none: call `describe_provider` (Regions, capabilities, entitlements) and `resolve` (by ticker, ISIN or name), confirm the match with the user if there is more than one, then `get_issuer`. Create `dossiers/<ID>/dossier.md` (`kind: dossier`, `id`, `name`, `issuer` and `listings` with every identifier the provider echoed, `coverage: active`).
+   - If none: call `describe_provider` on each connected provider (Regions, capabilities, entitlements) and use the one whose Regions cover the company (if unsure, try `resolve` on each). Call `resolve` (by ticker, ISIN or name), confirm the match with the user if there is more than one, then `get_issuer`. Create `dossiers/<ID>/dossier.md` (`kind: dossier`, `id`, `name`, `issuer` and `listings` with every identifier the provider echoed, keyed by the provider id from `describe_provider`, `coverage: active`). Use that provider for the rest of the run.
 5. **Read prior evidence**: the Dossier's `notes/`, and the analyst's top-level `notes/` that mention the company (search by name and ticker). Treat them as dated evidence.
 6. **Plan**: write a 3–5 line research plan in your reply before the first data call.
 7. **Run each Playbook in order.** For each one (if your harness supports subagents, you may run Playbooks in parallel, one subagent per Playbook, each writing its own files):

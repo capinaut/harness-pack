@@ -12,7 +12,7 @@ Writes `dossiers/<ID>/proposals/<date>-thesis-proposal.md`. The analyst reviews,
 
 Follow the research folder's standing instructions (`AGENTS.md`). In short: cite every figure with a full source block footnote (`[^s1]: provider=…; …; origin=…`) and every computed figure with its calc row (`[^c1]: calc=calcs/<file>.md#c1`); never convert, annualise or restate silently; Data Provider tools first, web only for gaps and labelled; you write proposals only.
 
-Data Provider tools are named by protocol name (`get_facts`, `get_prices`, …); your harness may prefix them with the connection name (`mcp__ceewire__…`, `mcp__plugin_capinaut_ceewire__…`).
+Data Provider tools are named by protocol name (`get_facts`, `get_prices`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut EDGAR: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin.
 
 ## Steps
 

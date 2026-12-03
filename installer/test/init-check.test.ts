@@ -45,7 +45,7 @@ test('init: every Claude Code path rule is anchored, and the analyst-only paths 
   ]) {
     assert.ok(permissions.deny.includes(rule), `missing deny ${rule}`);
   }
-  for (const rule of ['Write(/dossiers/*/notes/**)', 'Write(/dossiers/*/proposals/**)', 'Write(/dossiers/*/calcs/**)', 'mcp__ceewire']) {
+  for (const rule of ['Write(/dossiers/*/notes/**)', 'Write(/dossiers/*/proposals/**)', 'Write(/dossiers/*/calcs/**)', 'mcp__ceewire', 'mcp__plugin_capinaut_ceewire', 'mcp__sec', 'mcp__plugin_capinaut_sec']) {
     assert.ok(permissions.allow.includes(rule), `missing allow ${rule}`);
   }
 });

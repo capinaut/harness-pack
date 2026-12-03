@@ -6,6 +6,14 @@
       "headers": {
         "Authorization": "Bearer ${CEEWIRE_API_KEY}"
       }
+    },
+    "sec": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/capinaut/provider-edgar", "capinaut-edgar", "serve", "--stdio"],
+      "env": {
+        "CAPINAUT_EDGAR_IDENTITY": "${CAPINAUT_EDGAR_IDENTITY}"
+      }
     }
   }
 }

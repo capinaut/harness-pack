@@ -1,5 +1,5 @@
 // Where the pack's content (skills, instructions, Methods, Mandates, FORMAT.md,
-// the CEEWire connection) lives, and how to read it.
+// the Data Provider connections) lives, and how to read it.
 //
 // Single source: the repository. plugins/capinaut/skills/ is the only copy of
 // the skills. The published npm package carries a copy in assets/, made by
@@ -41,20 +41,59 @@ export function packVersion(): string {
   return pkg.version;
 }
 
-export interface RemoteServer {
+/** A Data Provider connection, read from the plugin's .mcp.json (the one source of truth). */
+export type ProviderConnection = RemoteConnection | LocalConnection;
+
+export interface RemoteConnection {
+  kind: 'remote';
   name: string;
   url: string;
   /** Environment variable holding the bearer token. Never the token itself. */
   bearerEnvVar: string;
 }
 
-/** The CEEWire connection, read from the plugin's .mcp.json so the URL lives in one place. */
-export function ceewireServer(): RemoteServer {
+export interface LocalConnection {
+  kind: 'local';
+  name: string;
+  command: string;
+  args: string[];
+  /** Environment variables passed through to the server process. Never their values. */
+  envVars: string[];
+}
+
+/** Environment variables a connection needs at run time. */
+export function connectionEnvVars(c: ProviderConnection): string[] {
+  return c.kind === 'remote' ? [c.bearerEnvVar] : c.envVars;
+}
+
+const ENV_REF = /^\$\{([A-Z_][A-Z0-9_]*)\}$/;
+
+/** Parses one .mcp.json entry. Only env-var references are accepted, never literal secrets or values. */
+export function parseConnection(name: string, server: any): ProviderConnection {
+  const where = `plugins/capinaut/.mcp.json: ${name}`;
+  if (server?.type === 'http') {
+    if (!server.url) throw new Error(`${where}: remote server needs a url`);
+    const auth: string = server.headers?.Authorization ?? '';
+    const match = /^Bearer \$\{([A-Z_][A-Z0-9_]*)\}$/.exec(auth);
+    if (!match) throw new Error(`${where}: Authorization must be "Bearer \${ENV_VAR}"`);
+    return { kind: 'remote', name, url: server.url, bearerEnvVar: match[1] };
+  }
+  if ((server?.type ?? 'stdio') === 'stdio' && typeof server?.command === 'string') {
+    const args = server.args ?? [];
+    if (!Array.isArray(args) || args.some((a: unknown) => typeof a !== 'string')) throw new Error(`${where}: args must be strings`);
+    const envVars = Object.entries<string>(server.env ?? {}).map(([key, value]) => {
+      if (ENV_REF.exec(value)?.[1] !== key) throw new Error(`${where}: env.${key} must be "\${${key}}" (pass the variable through; never a value)`);
+      return key;
+    });
+    return { kind: 'local', name, command: server.command, args, envVars };
+  }
+  throw new Error(`${where}: expected "type": "http" with a url, or "type": "stdio" with a command`);
+}
+
+/** Every Data Provider connection the pack ships, in .mcp.json order. */
+export function providerConnections(): ProviderConnection[] {
   const config = JSON.parse(readFileSync(join(contentRoot(), 'plugins', 'capinaut', '.mcp.json'), 'utf8'));
-  const server = config.mcpServers?.ceewire;
-  if (!server?.url) throw new Error('plugins/capinaut/.mcp.json has no ceewire server');
-  const auth: string = server.headers?.Authorization ?? '';
-  const match = /^Bearer \$\{([A-Z_][A-Z0-9_]*)\}$/.exec(auth);
-  if (!match) throw new Error('plugins/capinaut/.mcp.json: Authorization must be "Bearer ${ENV_VAR}"');
-  return { name: 'ceewire', url: server.url, bearerEnvVar: match[1] };
+  const servers = Object.entries<any>(config.mcpServers ?? {});
+  if (!servers.length) throw new Error('plugins/capinaut/.mcp.json has no servers');
+  return servers.map(([name, server]) => parseConnection(name, server));
 }
