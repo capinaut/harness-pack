@@ -167,7 +167,8 @@ export async function uninstall(opts: TargetOptions & { all?: boolean; providers
     io.log(removed.length ? `  removed skills: ${removed.join(', ')}` : `  no capinaut skills in ${skillsDir}`);
   }
   for (const conn of conns) io.log(describe(harness.removeServer(target, conn), conn.name));
-  io.log(`  - Values you saved (the key, the SEC identity) stay in ${keyEnvFile(configHome(opts, io.env, target.home))}; delete it yourself if you no longer need it.`);
+  const envFile = keyEnvFile(configHome(opts, io.env, target.home));
+  if (existsSync(envFile)) io.log(`  - Values you saved (the key, the SEC identity) stay in ${envFile}; delete it yourself if you no longer need it.`);
 }
 
 /** Turns "owner/repo", URLs and folders into a local folder. Returns a cleanup function. */

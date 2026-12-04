@@ -117,6 +117,9 @@ export async function ensureKey(opts: {
   }
   const howTo = `Set it before starting the harness, e.g. add  export ${envVar}=${spec.placeholder}  to your shell profile.${spec.help ? ' ' + spec.help : ''}`;
   if (!opts.prompt) return { status: 'missing', messages: [`${envVar} (${spec.what}) is not set. ${howTo}`] };
+  // Checked before asking, so nobody types a value we would then refuse to keep.
+  const inside = opts.forbiddenDirs.find((dir) => isInside(file, dir));
+  if (inside) return { status: 'missing', messages: [`${envVar} is not set, and its env file ${file} would be inside ${inside}, so it isn't stored there. ${howTo}`] };
 
   const value = (
     await opts.prompt(`Enter your ${spec.what} for ${envVar} (stored in ${file}, readable only by you; Enter to skip): `, { hidden: spec.secret })
@@ -125,9 +128,6 @@ export async function ensureKey(opts: {
   const problem = spec.check(value);
   // Treated as skipped rather than thrown: the configs are already written by now.
   if (problem) return { status: 'missing', messages: [`Did not save ${envVar}: ${problem} ${howTo}`] };
-  for (const dir of opts.forbiddenDirs) {
-    if (isInside(file, dir)) throw new Error(`Refusing to store ${envVar} inside ${dir}. Set ${envVar} in your shell profile instead.`);
-  }
   writeEnvFile(file, envVar, value);
   return {
     status: 'saved',

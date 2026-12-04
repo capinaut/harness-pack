@@ -16,7 +16,7 @@ const PLUGIN_MCP = JSON.parse(readFileSync(join(repo, 'plugins', 'capinaut', '.m
 const SEC_TOML =
   '[mcp_servers.sec]\n' +
   'command = "uvx"\n' +
-  'args = ["--from", "git+https://github.com/capinaut/provider-sec", "capinaut-sec", "serve", "--stdio"]\n' +
+  'args = ["--from", "git+https://github.com/capinaut/provider-sec@v0.1.0", "capinaut-sec", "serve", "--stdio"]\n' +
   'env_vars = ["CAPINAUT_SEC_IDENTITY"]\n' +
   'startup_timeout_sec = 60\n';
 const CEEWIRE_TOML = '[mcp_servers.ceewire]\nurl = "https://mcp.ceewire.com/mcp"\nbearer_token_env_var = "CEEWIRE_API_KEY"\n';
@@ -52,7 +52,7 @@ test('the shipped .mcp.json parses into a remote ceewire and a local sec connect
       kind: 'local',
       name: 'sec',
       command: 'uvx',
-      args: ['--from', 'git+https://github.com/capinaut/provider-sec', 'capinaut-sec', 'serve', '--stdio'],
+      args: ['--from', 'git+https://github.com/capinaut/provider-sec@v0.1.0', 'capinaut-sec', 'serve', '--stdio'],
       envVars: ['CAPINAUT_SEC_IDENTITY'],
     },
   ]);
@@ -199,6 +199,10 @@ test('codex: refuses to write when config.toml already defines a server outside 
   mkdirSync(join(dir, '.codex'));
   writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.ceewire]\nurl = "https://elsewhere/mcp"\n');
   await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.ceewire\]/);
+  for (const literal of ["[mcp_servers.'ceewire']\nurl = 'x'\n", "[mcp_servers]\n'ceewire' = { url = 'x' }\n"]) {
+    writeFileSync(join(dir, '.codex', 'config.toml'), literal);
+    await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.ceewire\]/, literal);
+  }
 
   const theirs = '[mcp_servers.sec]\ncommand = "capinaut-sec"\n';
   writeFileSync(join(dir, '.codex', 'config.toml'), theirs);
@@ -247,10 +251,14 @@ test('codex: re-running install on a CRLF config.toml changes nothing', async (t
   const crlf = readFileSync(path, 'utf8').replaceAll('\n', '\r\n');
   writeFileSync(path, crlf);
   await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
-  const after = readFileSync(path, 'utf8');
-  assert.equal(after.match(/\[mcp_servers\.ceewire\]/g)?.length, 1, after);
-  assert.equal(after.match(/\[mcp_servers\.sec\]/g)?.length, 1, after);
-  assert.ok(!/\r(?!\n)/.test(after), 'no stray carriage returns');
+  assert.equal(readFileSync(path, 'utf8'), crlf, 'byte for byte');
+  await uninstall({ harness: 'codex', dir }, captureIo());
+  assert.ok(!existsSync(path));
+  writeFileSync(path, 'model = "x"\r\n');
+  await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
+  assert.ok(!/(?<!\r)\n/.test(readFileSync(path, 'utf8')), 'every line ending stays CRLF');
+  await uninstall({ harness: 'codex', dir }, captureIo());
+  assert.equal(readFileSync(path, 'utf8'), 'model = "x"\r\n');
 });
 
 test('claude: uninstall leaves a "sec" entry that points elsewhere', async (t) => {
@@ -344,10 +352,11 @@ test('env file: identities with apostrophes, $ and backticks round-trip through 
 test('no plaintext key: refuses to store a typed value inside the project folder', async (t) => {
   const project = tempDir(t);
   // A "home" inside the project would put the env file in the project.
-  await assert.rejects(
-    install({ harness: 'claude', dir: project, home: project }, captureIo({}, answering([]))),
-    /Refusing to store CEEWIRE_API_KEY inside/,
-  );
+  const asked: { question: string }[] = [];
+  const io = captureIo({}, answering(asked));
+  await install({ harness: 'claude', dir: project, home: project }, io);
+  assert.equal(asked.length, 0, 'never asks for a value it would refuse to keep');
+  assert.ok(io.lines.some((l) => /CEEWIRE_API_KEY is not set, and its env file .* would be inside/.test(l)), io.lines.join('\n'));
   assertNoValues(project);
 });
 

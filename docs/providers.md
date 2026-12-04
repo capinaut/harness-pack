@@ -24,7 +24,7 @@ The connection is named `sec`, so its tools appear as `mcp__sec__<tool>` (instal
 
 | Harness | Where | Config |
 |---|---|---|
-| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["--from", "git+https://github.com/capinaut/provider-sec", "capinaut-sec", "serve", "--stdio"], "env": {"CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"}}` |
+| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["--from", "git+https://github.com/capinaut/provider-sec@v0.1.0", "capinaut-sec", "serve", "--stdio"], "env": {"CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"}}` |
 | Claude Code (installer) | `~/.claude.json` or `<project>/.mcp.json` | same entry under `mcpServers.sec` |
 | Codex (installer) | `$CODEX_HOME/config.toml` or `<project>/.codex/config.toml` | `[mcp_servers.sec]` with `command = "uvx"`, the same `args`, `env_vars = ["CAPINAUT_SEC_IDENTITY"]` and `startup_timeout_sec = 60` |
 
@@ -43,7 +43,7 @@ If the variable is unset, Claude Code still loads the config, shows `Missing env
 
 `CAPINAUT_SEC_MAX_RPS` reaches the server in Claude Code, which starts stdio servers with your environment. The Codex block forwards only the identity; the default rate is fine for interactive research.
 
-**Command until PyPI.** The package isn't on PyPI yet, so the configs run it from git: `uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec serve --stdio`. This works once the provider's first release is merged to its `main` branch. When it is published, the command becomes `uvx capinaut-sec serve --stdio` and the pack will switch to it; the connection name `sec` stays the same.
+**Command until PyPI.** The package isn't on PyPI yet, so the configs run it from git: `uvx --from git+https://github.com/capinaut/provider-sec@v0.1.0 capinaut-sec serve --stdio`. It is pinned to the provider's `v0.1.0` tag, so a later push to the provider can't change what runs on your machine; the pack bumps the tag when the provider releases. When it is published, the command becomes `uvx capinaut-sec serve --stdio` and the pack will switch to it; the connection name `sec` stays the same.
 
 **Name.** SEC states that "EDGAR" is its registered trademark and may not be used in the trade name of an EDGAR-related business without a licence, so the provider is called Capinaut SEC. It is independent of the SEC. The connection is named `sec` rather than after the product, so any future rename won't change your configs, tool names or permission rules.
 

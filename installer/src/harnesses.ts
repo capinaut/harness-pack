@@ -206,11 +206,11 @@ export function tomlDefinesServer(toml: string, name: string): boolean {
     if (line.startsWith('#') || !line) continue;
     const header = /^\[\[?\s*([^\]]+?)\s*\]\]?/.exec(line);
     if (header) {
-      table = header[1].replace(/\s*\.\s*/g, '.').replace(/"/g, '');
+      table = header[1].replace(/\s*\.\s*/g, '.').replace(/["']/g, '');
       if (table === `mcp_servers.${name}` || table.startsWith(`mcp_servers.${name}.`)) return true;
       continue;
     }
-    const key = /^([A-Za-z0-9_."-]+)\s*=/.exec(line)?.[1]?.replace(/"/g, '').replace(/\s/g, '');
+    const key = /^([A-Za-z0-9_.'"-]+)\s*=/.exec(line)?.[1]?.replace(/["']/g, '').replace(/\s/g, '');
     if (!key) continue;
     const full = table ? `${table}.${key}` : key;
     if (full === `mcp_servers.${name}` || full.startsWith(`mcp_servers.${name}.`)) return true;
@@ -243,14 +243,15 @@ const codex: Harness = {
     const path = this.mcpConfigPath(t);
     const existed = existsSync(path);
     const before = existed ? readFileSync(path, 'utf8') : '';
-    const block = codexBlock(conn);
+    const eol = before.includes('\r\n') ? '\r\n' : '\n'; // keep a CRLF file CRLF
+    const block = codexBlock(conn).replaceAll('\n', eol);
     const pattern = findBlock(before, conn.name);
     let after: string;
     if (pattern) {
-      after = before.replace(pattern, (m) => (/^\r?\n/.test(m) ? '\n\n' : '') + block + '\n');
+      after = before.replace(pattern, (m) => (/^\r?\n/.test(m) ? eol + eol : '') + block + eol);
     } else {
       const base = before.replace(/\s*$/, '');
-      after = (base ? base + '\n\n' : '') + block + '\n';
+      after = (base ? base + eol + eol : '') + block + eol;
     }
     if (after === before) return { path, kind: 'unchanged' };
     mkdirSync(dirname(path), { recursive: true });
@@ -263,9 +264,10 @@ const codex: Harness = {
     const before = readFileSync(path, 'utf8');
     const pattern = findBlock(before, conn.name);
     if (!pattern) return { path, kind: 'absent' };
-    const after = before.replace(pattern, '\n').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
+    const eol = before.includes('\r\n') ? '\r\n' : '\n';
+    const after = before.replace(pattern, eol).replace(/^(?:\r?\n)+/, '').replace(/(?:\r?\n){3,}/g, eol + eol);
     if (!after.trim()) rmSync(path);
-    else writeFileSync(path, after.replace(/\s*$/, '\n'));
+    else writeFileSync(path, after.replace(/\s*$/, eol));
     return { path, kind: 'removed' };
   },
   notes(t, conns) {
