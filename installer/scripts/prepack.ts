@@ -3,7 +3,7 @@
 // 1. dist/: the TypeScript sources with types stripped by Node's own
 //    module.stripTypeScriptTypes (no compiler, no dependencies). Needed because
 //    Node refuses to strip types in files under node_modules, which is where
-//    npx installs the package.
+//    npm installs the package.
 // 2. assets/: a copy of the pack's content (skills, instructions, Methods,
 //    Mandates, FORMAT.md, the Data Provider connections) from the repository, the
 //    single source. Not checked in.

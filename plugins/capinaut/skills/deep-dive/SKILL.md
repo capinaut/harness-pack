@@ -18,7 +18,7 @@ Follow the research folder's standing instructions (`AGENTS.md`; `CLAUDE.md` imp
 
 Data Provider tools are named here by their protocol names (`resolve`, `get_facts`, …). Your harness shows them prefixed by the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), for example `mcp__ceewire__get_facts` or `mcp__sec__get_facts`, or `mcp__plugin_capinaut_ceewire__get_facts` / `mcp__plugin_capinaut_sec__get_facts` when the connection comes from the Capinaut plugin.
 
-If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user to run `npx capinaut init .` first (or to point you at the research folder), and stop.
+If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user to run `capinaut init .` first (the Harness Pack installer) (or to point you at the research folder), and stop.
 
 ## Steps
 
@@ -41,5 +41,5 @@ If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user t
       - the Playbook's structure, with every figure labelled reported / computed / estimated and cited;
       - `## Suggested Thesis implications` (short, optional): what this might mean for a Thesis, without a verdict;
       - `## Open questions`, then `## Contradictions` ("None found." when empty), then the footnote definitions.
-8. **Check your files** before finishing: every `[^label]` has exactly one definition; no bare `[cite-N]`; every computed figure cites a `calc=` row that exists; amounts carry currency and period. If `npx capinaut check` is available, run it on the Dossier and fix what it reports.
+8. **Check your files** before finishing: every `[^label]` has exactly one definition; no bare `[cite-N]`; every computed figure cites a `calc=` row that exists; amounts carry currency and period. If the `capinaut` command is installed, run `capinaut check` on the Dossier and fix what it reports.
 9. **Reply** with a short summary per Playbook (2–3 lines each), the file paths, the open questions, and suggest `/thesis <ID>` when the Method is complete.
