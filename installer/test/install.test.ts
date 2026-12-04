@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { addSkills, install, main, uninstall } from '../src/cli.ts';
 import { parseConnection, providerConnections } from '../src/content.ts';
-import { tomlBegin } from '../src/harnesses.ts';
+import { SHIPPED_REFS, tomlBegin } from '../src/harnesses.ts';
 import { MANIFEST_FILE } from '../src/skills.ts';
 import { FULL_ENV, IDENTITY, SECRET, captureIo, filesContaining, readTree, tempDir } from './helpers.ts';
 
@@ -289,6 +289,31 @@ test('codex: uninstall leaves the rest of config.toml exactly as written', async
   await uninstall({ harness: 'codex', dir, providers: 'sec' }, captureIo());
   await uninstall({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
   assert.equal(readFileSync(path, 'utf8'), mine);
+});
+
+test('every provider ref the pack ships is in SHIPPED_REFS', () => {
+  for (const conn of providerConnections()) {
+    if (conn.kind !== 'local') continue;
+    for (const arg of conn.args.filter((a) => a.startsWith('git+'))) {
+      const ref = /@([^/@]+)$/.exec(arg)?.[1] ?? '';
+      assert.ok(SHIPPED_REFS.includes(ref), `${arg}: add "${ref}" to SHIPPED_REFS`);
+    }
+  }
+});
+
+test('an identity already in the environment that is malformed gets a warning', async (t) => {
+  const io = captureIo({ CEEWIRE_API_KEY: SECRET, CAPINAUT_SEC_IDENTITY: 'jane' });
+  await install({ harness: 'codex', dir: tempDir(t), prompt: false }, io);
+  assert.ok(io.lines.some((l) => /Warning: CAPINAUT_SEC_IDENTITY is set in this shell, but "jane" does not look like/.test(l)), io.lines.join('\n'));
+});
+
+test('codex: a deleted end marker cannot join two blocks and hide a user server', async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.codex', 'config.toml');
+  await install({ harness: 'codex', dir, providers: 'sec' }, captureIo(FULL_ENV));
+  await install({ harness: 'codex', dir, providers: 'ceewire' }, captureIo(FULL_ENV));
+  writeFileSync(path, readFileSync(path, 'utf8').replace('# <<< capinaut sec <<<\n', ''));
+  await assert.rejects(install({ harness: 'codex', dir, providers: 'sec' }, captureIo(FULL_ENV)), /already defines \[mcp_servers\.sec\]/);
 });
 
 test("claude: a provider ref the pack never shipped is the user's own pin", async (t) => {

@@ -109,8 +109,13 @@ export async function ensureKey(opts: {
   const { envVar } = opts;
   const spec = specFor(envVar);
   const file = keyEnvFile(opts.configHome);
-  if (opts.env[envVar]?.trim()) {
-    return { status: 'from-env', messages: [`${envVar} is set in this shell. The config references it; the value itself is not written anywhere.`] };
+  const fromEnv = opts.env[envVar]?.trim();
+  if (fromEnv) {
+    const problem = spec.check(fromEnv);
+    const message = problem
+      ? `Warning: ${envVar} is set in this shell, but ${problem} The server won't start until it is fixed.`
+      : `${envVar} is set in this shell. The config references it; the value itself is not written anywhere.`;
+    return { status: 'from-env', messages: [message] };
   }
   if (existsSync(file) && new RegExp(`^(export\\s+)?${envVar}=`, 'm').test(readFileSync(file, 'utf8'))) {
     return {

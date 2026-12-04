@@ -194,7 +194,8 @@ const blockPattern = (name: string) => new RegExp(`(?:\\r?\\n)*${escapeRe(tomlBe
 // Installers before 0.1.0 wrote one unnamed block holding the ceewire server.
 const LEGACY_BLOCK = '(?:\\r?\\n)*# >>> capinaut: managed by [^\\r\\n]*\\r?\\n[\\s\\S]*?# <<< capinaut <<<(?:\\r?\\n)?';
 const anyBlockPattern = () =>
-  new RegExp(`(?:\\r?\\n)*# >>> capinaut [A-Za-z0-9_-]+: managed by [^\\r\\n]*\\r?\\n[\\s\\S]*?# <<< capinaut [A-Za-z0-9_-]+ <<<(?:\\r?\\n)?|${LEGACY_BLOCK}`, 'g');
+  // The end marker must name the same connection as the begin marker (\\1), so a deleted end line can't join two blocks.
+  new RegExp(`(?:\\r?\\n)*# >>> capinaut ([A-Za-z0-9_-]+): managed by [^\\r\\n]*\\r?\\n[\\s\\S]*?# <<< capinaut \\1 <<<(?:\\r?\\n)?|${LEGACY_BLOCK}`, 'g');
 
 /** The managed block for this connection in the TOML: the named one, or a legacy block that defines it. */
 function findBlock(toml: string, name: string): RegExp | undefined {
