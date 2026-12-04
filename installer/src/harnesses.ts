@@ -78,8 +78,15 @@ export function claudeEntry(conn: ProviderConnection) {
   return { type: 'stdio', command: conn.command, args: conn.args, env: Object.fromEntries(conn.envVars.map((v) => [v, `\${${v}}`])) };
 }
 
-/** A git+ source without its @ref: the pack bumps the pinned tag on provider releases. */
-const withoutRef = (arg: unknown) => (typeof arg === 'string' && arg.startsWith('git+') ? arg.replace(/@[^/@]+$/, '') : arg);
+/** Provider git refs the pack has shipped (no ref = the unpinned pre-release command). Add each one the pack pins. */
+export const SHIPPED_REFS = ['', 'v0.1.0'];
+
+/** A git+ source with a ref the pack shipped, minus that ref; any other ref (a user's own pin) stays and so doesn't match. */
+const withoutRef = (arg: unknown) => {
+  if (typeof arg !== 'string' || !arg.startsWith('git+')) return arg;
+  const m = /^(.*?)(?:@([^/@]+))?$/.exec(arg)!;
+  return SHIPPED_REFS.includes(m[2] ?? '') ? m[1] : arg;
+};
 
 /** Is an existing entry the one we wrote, from this or an earlier pack version (so install may update it and uninstall may remove it)? */
 function isOurs(current: any, conn: ProviderConnection): boolean {
@@ -89,7 +96,8 @@ function isOurs(current: any, conn: ProviderConnection): boolean {
 }
 
 function describeEntry(current: any): string {
-  return current.url ?? [current.command, ...(current.args ?? [])].join(' ');
+  const args = Array.isArray(current.args) ? current.args : [];
+  return current.url ?? [current.command, ...args].join(' ');
 }
 
 const claude: Harness = {
@@ -208,6 +216,8 @@ export function tomlDefinesServer(toml: string, name: string): boolean {
   for (const raw of outside.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith('#') || !line) continue;
+    // A top-level inline table can't be extended by a [mcp_servers.<name>] header: treat it as taken.
+    if (!table && /^["']?mcp_servers["']?\s*=/.test(line)) return true;
     const header = /^\[\[?\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$/.exec(line);
     if (header) {
       table = header[1].replace(/\s*\.\s*/g, '.').replace(/["']/g, '');

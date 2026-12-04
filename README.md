@@ -6,7 +6,7 @@ The Harness Pack is what installs into a **stock harness**:
 
 1. **Data Provider connections**, via the open [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.x ([docs/providers.md](docs/providers.md)):
    - `ceewire`: CEEWire, Central and Eastern Europe and Turkey. Remote, with your key (`CEEWIRE_API_KEY`).
-   - `sec`: Capinaut SEC, US companies from SEC filings. Free and local: the harness runs it with [uv](https://docs.astral.sh/uv/)'s `uvx`, and it needs your SEC identity (`CAPINAUT_SEC_IDENTITY`, your name and email).
+   - `sec`: Capinaut SEC, US companies from SEC filings. Free and local: the harness runs it with [uv](https://docs.astral.sh/uv/)'s `uvx` (plus git, until it is on PyPI), and it needs your SEC identity (`CAPINAUT_SEC_IDENTITY`, your name and email).
 2. **Skills that follow the research flow**, in the open `SKILL.md` standard:
 
    | Skill | What it does | Writes |

@@ -35,12 +35,13 @@ function assertNoValues(dir: string): void {
 }
 
 /** A PATH holding only an executable `uvx` stub (or none). */
-function fakePath(t: { after: (fn: () => void) => void }, withUvx: boolean): string {
+function fakePath(t: { after: (fn: () => void) => void }, withUvx: boolean, withGit = withUvx): string {
   const bin = join(tempDir(t, 'capinaut-path-'), 'bin');
   mkdirSync(bin);
-  if (withUvx) {
-    writeFileSync(join(bin, 'uvx'), '#!/bin/sh\nexit 0\n');
-    chmodSync(join(bin, 'uvx'), 0o755);
+  for (const [name, wanted] of [['uvx', withUvx], ['git', withGit]] as const) {
+    if (!wanted) continue;
+    writeFileSync(join(bin, name), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(bin, name), 0o755);
   }
   return bin;
 }
@@ -175,6 +176,10 @@ for (const harness of ['claude', 'codex'] as const) {
     await install({ harness, dir }, missing);
     assert.ok(missing.lines.some((l) => /"uvx" is not on your PATH.*sec connection/.test(l)), missing.lines.join('\n'));
 
+    const noGit = captureIo({ ...FULL_ENV, PATH: fakePath(t, true, false) });
+    await install({ harness, dir }, noGit);
+    assert.ok(noGit.lines.some((l) => /"git" is not on your PATH.*sec server/.test(l)), noGit.lines.join('\n'));
+
     const present = captureIo({ ...FULL_ENV, PATH: `"${fakePath(t, true)}"` }); // quoted, as Windows allows
     await install({ harness, dir }, present);
     assert.ok(!present.lines.some((l) => /not on your PATH/.test(l)), present.lines.join('\n'));
@@ -265,7 +270,7 @@ test("claude: an entry from an earlier pinned tag is the pack's own: install upd
   const dir = tempDir(t);
   const path = join(dir, '.mcp.json');
   const older = structuredClone(PLUGIN_MCP.sec);
-  older.args = older.args.map((a: string) => a.replace('@v0.1.0', '@v0.0.9'));
+  older.args = older.args.map((a: string) => a.replace('@v0.1.0', '')); // the unpinned command an earlier pack wrote
   writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
   await install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV));
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).mcpServers.sec.args, PLUGIN_MCP.sec.args);
@@ -284,6 +289,30 @@ test('codex: uninstall leaves the rest of config.toml exactly as written', async
   await uninstall({ harness: 'codex', dir, providers: 'sec' }, captureIo());
   await uninstall({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
   assert.equal(readFileSync(path, 'utf8'), mine);
+});
+
+test("claude: a provider ref the pack never shipped is the user's own pin", async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.mcp.json');
+  const theirs = structuredClone(PLUGIN_MCP.sec);
+  theirs.args = theirs.args.map((a: string) => a.replace('@v0.1.0', '@main'));
+  writeFileSync(path, JSON.stringify({ mcpServers: { sec: theirs } }));
+  await assert.rejects(install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV)), /isn't the pack's/);
+  await uninstall({ harness: 'claude', dir, providers: 'sec' }, captureIo());
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).mcpServers.sec, theirs);
+});
+
+test('codex: a top-level inline mcp_servers table counts as taken', async (t) => {
+  const dir = tempDir(t);
+  mkdirSync(join(dir, '.codex'));
+  writeFileSync(join(dir, '.codex', 'config.toml'), 'mcp_servers = { other = { command = "x" } }\n');
+  await assert.rejects(install({ harness: 'codex', dir }, captureIo(FULL_ENV)), /already defines/);
+});
+
+test('claude: a foreign entry with non-array args gets the clean conflict message', async (t) => {
+  const dir = tempDir(t);
+  writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { sec: { command: 'x', args: '--stdio' } } }));
+  await assert.rejects(install({ harness: 'claude', dir }, captureIo(FULL_ENV)), /already has a "sec" server that isn't the pack's \(x\)/);
 });
 
 test('codex: dotted keys with spaces count as defining the server', async (t) => {
