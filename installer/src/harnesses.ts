@@ -78,10 +78,14 @@ export function claudeEntry(conn: ProviderConnection) {
   return { type: 'stdio', command: conn.command, args: conn.args, env: Object.fromEntries(conn.envVars.map((v) => [v, `\${${v}}`])) };
 }
 
-/** Is an existing entry the one we wrote (so uninstall may remove it)? */
+/** A git+ source without its @ref: the pack bumps the pinned tag on provider releases. */
+const withoutRef = (arg: unknown) => (typeof arg === 'string' && arg.startsWith('git+') ? arg.replace(/@[^/@]+$/, '') : arg);
+
+/** Is an existing entry the one we wrote, from this or an earlier pack version (so install may update it and uninstall may remove it)? */
 function isOurs(current: any, conn: ProviderConnection): boolean {
   if (conn.kind === 'remote') return current.url === conn.url;
-  return current.command === conn.command && JSON.stringify(current.args ?? []) === JSON.stringify(conn.args);
+  const args = Array.isArray(current.args) ? current.args : [];
+  return current.command === conn.command && JSON.stringify(args.map(withoutRef)) === JSON.stringify(conn.args.map(withoutRef));
 }
 
 function describeEntry(current: any): string {
@@ -204,13 +208,13 @@ export function tomlDefinesServer(toml: string, name: string): boolean {
   for (const raw of outside.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith('#') || !line) continue;
-    const header = /^\[\[?\s*([^\]]+?)\s*\]\]?/.exec(line);
+    const header = /^\[\[?\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$/.exec(line);
     if (header) {
       table = header[1].replace(/\s*\.\s*/g, '.').replace(/["']/g, '');
       if (table === `mcp_servers.${name}` || table.startsWith(`mcp_servers.${name}.`)) return true;
       continue;
     }
-    const key = /^([A-Za-z0-9_.'"-]+)\s*=/.exec(line)?.[1]?.replace(/["']/g, '').replace(/\s/g, '');
+    const key = /^([A-Za-z0-9_'"-]+(?:\s*\.\s*[A-Za-z0-9_'"-]+)*)\s*=/.exec(line)?.[1]?.replace(/["']/g, '').replace(/\s/g, '');
     if (!key) continue;
     const full = table ? `${table}.${key}` : key;
     if (full === `mcp_servers.${name}` || full.startsWith(`mcp_servers.${name}.`)) return true;
@@ -265,7 +269,13 @@ const codex: Harness = {
     const pattern = findBlock(before, conn.name);
     if (!pattern) return { path, kind: 'absent' };
     const eol = before.includes('\r\n') ? '\r\n' : '\n';
-    const after = before.replace(pattern, eol).replace(/^(?:\r?\n)+/, '').replace(/(?:\r?\n){3,}/g, eol + eol);
+    // Only the whitespace around the removed block changes; the rest of the file stays as the user wrote it.
+    let atTop = false;
+    let after = before.replace(pattern, (_m: string, offset: number) => {
+      atTop = offset === 0;
+      return atTop ? '' : eol;
+    });
+    if (atTop) after = after.replace(/^(?:\r?\n)+/, '');
     if (!after.trim()) rmSync(path);
     else writeFileSync(path, after.replace(/\s*$/, eol));
     return { path, kind: 'removed' };

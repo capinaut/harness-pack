@@ -4,7 +4,7 @@
 // the user may type the value once and we store it in a private file in their
 // config directory (chmod 600) that their shell sources.
 
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 
@@ -90,8 +90,12 @@ function writeEnvFile(file: string, envVar: string, value: string): void {
   if (!kept.includes(ENV_FILE_HEADER)) kept.unshift(ENV_FILE_HEADER);
   kept.push(`export ${envVar}=${shellQuote(value)}`);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  writeFileSync(file, kept.join('\n') + '\n', { mode: 0o600 });
-  chmodSync(file, 0o600);
+  chmodSync(dirname(file), 0o700); // mkdir's mode applies only to a folder it creates
+  // A new 0600 file renamed into place: an existing file's looser mode never sees the value.
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, kept.join('\n') + '\n', { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, file);
 }
 
 export async function ensureKey(opts: {

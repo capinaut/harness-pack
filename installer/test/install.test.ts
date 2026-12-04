@@ -175,7 +175,7 @@ for (const harness of ['claude', 'codex'] as const) {
     await install({ harness, dir }, missing);
     assert.ok(missing.lines.some((l) => /"uvx" is not on your PATH.*sec connection/.test(l)), missing.lines.join('\n'));
 
-    const present = captureIo({ ...FULL_ENV, PATH: fakePath(t, true) });
+    const present = captureIo({ ...FULL_ENV, PATH: `"${fakePath(t, true)}"` }); // quoted, as Windows allows
     await install({ harness, dir }, present);
     assert.ok(!present.lines.some((l) => /not on your PATH/.test(l)), present.lines.join('\n'));
 
@@ -259,6 +259,64 @@ test('codex: re-running install on a CRLF config.toml changes nothing', async (t
   assert.ok(!/(?<!\r)\n/.test(readFileSync(path, 'utf8')), 'every line ending stays CRLF');
   await uninstall({ harness: 'codex', dir }, captureIo());
   assert.equal(readFileSync(path, 'utf8'), 'model = "x"\r\n');
+});
+
+test("claude: an entry from an earlier pinned tag is the pack's own: install updates it, uninstall removes it", async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.mcp.json');
+  const older = structuredClone(PLUGIN_MCP.sec);
+  older.args = older.args.map((a: string) => a.replace('@v0.1.0', '@v0.0.9'));
+  writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
+  await install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV));
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).mcpServers.sec.args, PLUGIN_MCP.sec.args);
+  writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
+  await uninstall({ harness: 'claude', dir, providers: 'sec' }, captureIo());
+  assert.ok(!existsSync(path) || !JSON.parse(readFileSync(path, 'utf8')).mcpServers?.sec);
+});
+
+test('codex: uninstall leaves the rest of config.toml exactly as written', async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.codex', 'config.toml');
+  mkdirSync(join(dir, '.codex'));
+  const mine = 'developer_instructions = """\nline1\n\n\n\nline2\n"""\n';
+  writeFileSync(path, mine);
+  await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
+  await uninstall({ harness: 'codex', dir, providers: 'sec' }, captureIo());
+  await uninstall({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
+  assert.equal(readFileSync(path, 'utf8'), mine);
+});
+
+test('codex: dotted keys with spaces count as defining the server', async (t) => {
+  const dir = tempDir(t);
+  mkdirSync(join(dir, '.codex'));
+  for (const toml of ['mcp_servers . sec . command = "my-sec"\n', '[mcp_servers]\n"sec" . command = "my-sec"\n']) {
+    writeFileSync(join(dir, '.codex', 'config.toml'), toml);
+    await assert.rejects(install({ harness: 'codex', dir }, captureIo(FULL_ENV)), /already defines \[mcp_servers\.sec\]/, toml);
+  }
+});
+
+test('uninstall mentions the env file only when it exists', async (t) => {
+  const home = tempDir(t);
+  const none = captureIo();
+  await uninstall({ harness: 'claude', home }, none);
+  assert.ok(!none.lines.some((l) => /Values you saved/.test(l)));
+  await install({ harness: 'claude', home, providers: 'ceewire' }, captureIo({}, async () => SECRET));
+  const some = captureIo();
+  await uninstall({ harness: 'claude', home }, some);
+  assert.ok(some.lines.some((l) => /Values you saved/.test(l)));
+});
+
+test('env file: an existing loose file and folder are tightened, and the value is written via a 0600 file', async (t) => {
+  const home = tempDir(t);
+  const folder = join(home, '.config', 'capinaut');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'env'), '# old\n');
+  chmodSync(folder, 0o755);
+  chmodSync(join(folder, 'env'), 0o644);
+  await install({ harness: 'claude', home, providers: 'ceewire' }, captureIo({}, async () => SECRET));
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+  assert.equal(statSync(join(folder, 'env')).mode & 0o777, 0o600);
+  assert.match(readFileSync(join(folder, 'env'), 'utf8'), /# old/);
 });
 
 test('claude: uninstall leaves a "sec" entry that points elsewhere', async (t) => {
