@@ -46,7 +46,9 @@ export interface Harness {
   label: string;
   skillsDir(t: Target): string;
   mcpConfigPath(t: Target): string;
-  writeServer(t: Target, conn: ProviderConnection): Change;
+  /** Throws if writing this connection would replace something that isn't ours. Writes nothing. */
+  checkServer(t: Target, conn: ProviderConnection, opts?: { force?: boolean }): void;
+  writeServer(t: Target, conn: ProviderConnection, opts?: { force?: boolean }): Change;
   removeServer(t: Target, conn: ProviderConnection): Change;
   /** Things to tell the user after installing these connections. */
   notes(t: Target, conns: ProviderConnection[]): string[];
@@ -91,7 +93,18 @@ const claude: Harness = {
   label: 'Claude Code',
   skillsDir: (t) => (t.scope === 'user' ? join(t.home, '.claude', 'skills') : join(t.dir, '.claude', 'skills')),
   mcpConfigPath: (t) => (t.scope === 'user' ? join(t.home, '.claude.json') : join(t.dir, '.mcp.json')),
-  writeServer(t, conn) {
+  checkServer(t, conn, opts) {
+    const path = this.mcpConfigPath(t);
+    const current = readJson(path).mcpServers?.[conn.name];
+    if (current && !isOurs(current, conn) && !opts?.force) {
+      throw new Error(
+        `${path} already has a "${conn.name}" server that isn't the pack's (${describeEntry(current)}). ` +
+          `Leave this provider out with --providers, or replace it with --force.`,
+      );
+    }
+  },
+  writeServer(t, conn, opts) {
+    this.checkServer(t, conn, opts);
     const path = this.mcpConfigPath(t);
     const existed = existsSync(path);
     const config = readJson(path);
@@ -165,8 +178,20 @@ export function codexBlock(conn: ProviderConnection): string {
   return [tomlBegin(conn.name), `[mcp_servers.${conn.name}]`, ...body, tomlEnd(conn.name)].join('\n');
 }
 
-const blockPattern = (name: string) => new RegExp(`\\n*${escapeRe(tomlBegin(name))}[\\s\\S]*?${escapeRe(tomlEnd(name))}\\n?`);
-const anyBlockPattern = () => new RegExp(`\\n*# >>> capinaut [A-Za-z0-9_-]+: managed by [^\\n]*\\n[\\s\\S]*?# <<< capinaut [A-Za-z0-9_-]+ <<<\\n?`, 'g');
+const blockPattern = (name: string) => new RegExp(`(?:\\r?\\n)*${escapeRe(tomlBegin(name))}[\\s\\S]*?${escapeRe(tomlEnd(name))}(?:\\r?\\n)?`);
+// Installers before 0.1.0 wrote one unnamed block holding the ceewire server.
+const LEGACY_BLOCK = '(?:\\r?\\n)*# >>> capinaut: managed by [^\\r\\n]*\\r?\\n[\\s\\S]*?# <<< capinaut <<<(?:\\r?\\n)?';
+const anyBlockPattern = () =>
+  new RegExp(`(?:\\r?\\n)*# >>> capinaut [A-Za-z0-9_-]+: managed by [^\\r\\n]*\\r?\\n[\\s\\S]*?# <<< capinaut [A-Za-z0-9_-]+ <<<(?:\\r?\\n)?|${LEGACY_BLOCK}`, 'g');
+
+/** The managed block for this connection in the TOML: the named one, or a legacy block that defines it. */
+function findBlock(toml: string, name: string): RegExp | undefined {
+  const named = blockPattern(name);
+  if (named.test(toml)) return named;
+  const legacy = new RegExp(LEGACY_BLOCK);
+  const m = legacy.exec(toml);
+  return m && m[0].includes(`[mcp_servers.${name}]`) ? legacy : undefined;
+}
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -204,21 +229,25 @@ const codex: Harness = {
   label: 'Codex',
   skillsDir: (t) => (t.scope === 'user' ? join(t.home, '.agents', 'skills') : join(t.dir, '.agents', 'skills')),
   mcpConfigPath: (t) => (t.scope === 'user' ? join(t.codexHome, 'config.toml') : join(t.dir, '.codex', 'config.toml')),
-  writeServer(t, conn) {
+  checkServer(t, conn) {
     const path = this.mcpConfigPath(t);
-    const existed = existsSync(path);
-    const before = existed ? readFileSync(path, 'utf8') : '';
-    if (tomlDefinesServer(before, conn.name)) {
+    if (existsSync(path) && tomlDefinesServer(readFileSync(path, 'utf8'), conn.name)) {
       throw new Error(
         `${path} already defines [mcp_servers.${conn.name}] outside the capinaut block. ` +
           `Remove it, or make sure it has ${codexShape(conn)} and leave this provider out with --providers.`,
       );
     }
+  },
+  writeServer(t, conn) {
+    this.checkServer(t, conn);
+    const path = this.mcpConfigPath(t);
+    const existed = existsSync(path);
+    const before = existed ? readFileSync(path, 'utf8') : '';
     const block = codexBlock(conn);
-    const pattern = blockPattern(conn.name);
+    const pattern = findBlock(before, conn.name);
     let after: string;
-    if (pattern.test(before)) {
-      after = before.replace(pattern, (m) => (m.startsWith('\n') ? '\n\n' : '') + block + '\n');
+    if (pattern) {
+      after = before.replace(pattern, (m) => (/^\r?\n/.test(m) ? '\n\n' : '') + block + '\n');
     } else {
       const base = before.replace(/\s*$/, '');
       after = (base ? base + '\n\n' : '') + block + '\n';
@@ -232,8 +261,8 @@ const codex: Harness = {
     const path = this.mcpConfigPath(t);
     if (!existsSync(path)) return { path, kind: 'absent' };
     const before = readFileSync(path, 'utf8');
-    const pattern = blockPattern(conn.name);
-    if (!pattern.test(before)) return { path, kind: 'absent' };
+    const pattern = findBlock(before, conn.name);
+    if (!pattern) return { path, kind: 'absent' };
     const after = before.replace(pattern, '\n').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
     if (!after.trim()) rmSync(path);
     else writeFileSync(path, after.replace(/\s*$/, '\n'));

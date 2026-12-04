@@ -57,6 +57,7 @@ test('the shipped .mcp.json parses into a remote ceewire and a local sec connect
     },
   ]);
   assert.throws(() => parseConnection('x', { type: 'stdio', command: 'uvx', env: { CAPINAUT_SEC_IDENTITY: 'Jane x@example.com' } }), /never a value/);
+  assert.throws(() => parseConnection('x', { type: 'stdio', command: 'uvx', env: { CAPINAUT_SEC_IDENTITY: 42 } }), /env.CAPINAUT_SEC_IDENTITY must be/);
   assert.throws(() => parseConnection('x', { type: 'http', url: URL, headers: { Authorization: 'Bearer sk-123' } }), /Bearer/);
 });
 
@@ -158,6 +159,7 @@ for (const harness of ['claude', 'codex'] as const) {
     assert.deepEqual(servers(), ['ceewire', 'sec'], 'installing one provider keeps the other');
     assert.equal(await run('uninstall', '--providers', 'sec'), 0);
     assert.deepEqual(servers(), ['ceewire']);
+    assert.deepEqual(skillNames(join(dir, harness === 'claude' ? '.claude/skills' : '.agents/skills')), PACK_SKILLS, 'uninstall --providers keeps the skills');
     assert.equal(await run('install', '--providers', 'ceewire, sec'), 0);
     assert.deepEqual(servers(), ['ceewire', 'sec']);
     assert.equal(await run('uninstall'), 0);
@@ -198,10 +200,57 @@ test('codex: refuses to write when config.toml already defines a server outside 
   writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.ceewire]\nurl = "https://elsewhere/mcp"\n');
   await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.ceewire\]/);
 
-  writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.sec]\ncommand = "capinaut-sec"\n');
+  const theirs = '[mcp_servers.sec]\ncommand = "capinaut-sec"\n';
+  writeFileSync(join(dir, '.codex', 'config.toml'), theirs);
   await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.sec\].*env_vars = \["CAPINAUT_SEC_IDENTITY"\]/);
+  assert.equal(readFileSync(join(dir, '.codex', 'config.toml'), 'utf8'), theirs, 'a refused install writes nothing');
+  assert.ok(!existsSync(join(dir, '.agents')), 'not even the skills');
   await install({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
   assert.match(readFileSync(join(dir, '.codex', 'config.toml'), 'utf8'), /^\[mcp_servers\.sec\]\ncommand = "capinaut-sec"\n\n# >>> capinaut ceewire/);
+});
+
+test('claude: install refuses to replace a "sec" entry that points elsewhere, unless --force', async (t) => {
+  const dir = tempDir(t);
+  const mine = { type: 'stdio', command: 'npx', args: ['-y', 'some-sec-mcp'], env: { SEC_UA: 'x' } };
+  writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { sec: mine } }));
+  await assert.rejects(install({ harness: 'claude', dir }, captureIo(FULL_ENV)), /already has a "sec" server that isn't the pack's.*--providers.*--force/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers, { sec: mine }, 'a refused install writes nothing');
+  assert.ok(!existsSync(join(dir, '.claude')), 'not even the skills');
+
+  await install({ harness: 'claude', dir, providers: 'ceewire' }, captureIo(FULL_ENV));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers.sec, mine);
+  await install({ harness: 'claude', dir, force: true }, captureIo(FULL_ENV));
+  assert.equal(JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers.sec.command, 'uvx');
+});
+
+test('codex: a block written by the pre-0.1 installer is upgraded in place and removed by uninstall', async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.codex', 'config.toml');
+  mkdirSync(join(dir, '.codex'));
+  const legacy = '# >>> capinaut: managed by `capinaut install`; edits inside this block are overwritten >>>\n' + CEEWIRE_TOML + '# <<< capinaut <<<\n';
+  writeFileSync(path, 'model = "x"\n\n' + legacy);
+  await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
+  const toml = readFileSync(path, 'utf8');
+  assert.ok(!toml.includes('# >>> capinaut: managed'), toml);
+  assert.equal(toml.match(/\[mcp_servers\.ceewire\]/g)?.length, 1, toml);
+  assert.match(toml, /^model = "x"\n\n# >>> capinaut ceewire/);
+
+  writeFileSync(path, 'model = "x"\n\n' + legacy);
+  await uninstall({ harness: 'codex', dir }, captureIo());
+  assert.equal(readFileSync(path, 'utf8'), 'model = "x"\n');
+});
+
+test('codex: re-running install on a CRLF config.toml changes nothing', async (t) => {
+  const dir = tempDir(t);
+  const path = join(dir, '.codex', 'config.toml');
+  await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
+  const crlf = readFileSync(path, 'utf8').replaceAll('\n', '\r\n');
+  writeFileSync(path, crlf);
+  await install({ harness: 'codex', dir }, captureIo(FULL_ENV));
+  const after = readFileSync(path, 'utf8');
+  assert.equal(after.match(/\[mcp_servers\.ceewire\]/g)?.length, 1, after);
+  assert.equal(after.match(/\[mcp_servers\.sec\]/g)?.length, 1, after);
+  assert.ok(!/\r(?!\n)/.test(after), 'no stray carriage returns');
 });
 
 test('claude: uninstall leaves a "sec" entry that points elsewhere', async (t) => {
@@ -273,8 +322,23 @@ test('env file: saving one variable keeps the other, and an invalid identity is 
   assert.match(lines[0], /^# Capinaut Data Provider settings/);
 
   const other = tempDir(t);
-  await assert.rejects(install({ harness: 'claude', home: other, providers: 'sec' }, captureIo({}, async () => 'just-a-name')), /does not look like/);
+  const io = captureIo({}, async () => 'just-a-name');
+  await install({ harness: 'claude', home: other, providers: 'sec' }, io);
+  assert.ok(io.lines.some((l) => /Did not save CAPINAUT_SEC_IDENTITY: "just-a-name" does not look like/.test(l)), io.lines.join('\n'));
   assert.ok(!existsSync(join(other, '.config', 'capinaut', 'env')));
+});
+
+test('env file: identities with apostrophes, $ and backticks round-trip through sh', async (t) => {
+  const home = tempDir(t);
+  const identity = "Pat O'Connor $HOME `id` pat@example.com";
+  await install({ harness: 'claude', home, providers: 'sec' }, captureIo({}, async () => identity));
+  const envFile = join(home, '.config', 'capinaut', 'env');
+  const out = spawnSync('sh', ['-c', `. "${envFile}" && printf %s "$CAPINAUT_SEC_IDENTITY"`], { encoding: 'utf8' });
+  assert.equal(out.stdout, identity);
+
+  const io = captureIo({}, async () => 'José Núñez jose@example.com');
+  await install({ harness: 'claude', home: tempDir(t), providers: 'sec' }, io);
+  assert.ok(io.lines.some((l) => /must be plain ASCII/.test(l)), io.lines.join('\n'));
 });
 
 test('no plaintext key: refuses to store a typed value inside the project folder', async (t) => {

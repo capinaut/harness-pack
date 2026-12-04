@@ -30,7 +30,13 @@ export interface EnvVarSpec {
   check(value: string): string | undefined;
 }
 
-const UNSAFE = /['"\\$`\r\n]/;
+/** Control characters can't be stored on one line or sent in an HTTP header. */
+const CONTROL = /[\x00-\x1f\x7f]/;
+
+/** A POSIX single-quoted shell word: everything inside is literal, and ' is written as '\''. */
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
 
 export const ENV_VARS: Record<string, EnvVarSpec> = {
   CEEWIRE_API_KEY: {
@@ -38,7 +44,7 @@ export const ENV_VARS: Record<string, EnvVarSpec> = {
     placeholder: '<your key>',
     help: 'Get a key at https://ceewire.com.',
     secret: true,
-    check: (v) => (/[\s'"\\$`]/.test(v) ? 'That key contains spaces or quotes; set the environment variable yourself instead.' : undefined),
+    check: (v) => (/[\s\x00-\x1f\x7f]/.test(v) ? 'That key contains spaces or control characters, so it is not a CEEWire key.' : undefined),
   },
   CAPINAUT_SEC_IDENTITY: {
     what: 'SEC identity',
@@ -46,7 +52,8 @@ export const ENV_VARS: Record<string, EnvVarSpec> = {
     help: 'SEC requires every automated client to send a name and contact email as its User-Agent; it goes only to sec.gov.',
     secret: false,
     check: (v) => {
-      if (UNSAFE.test(v)) return 'That identity contains quotes or a backslash; set the environment variable yourself instead.';
+      if (CONTROL.test(v)) return 'That identity contains control characters.';
+      if (/[^\x20-\x7e]/.test(v)) return 'SEC identities must be plain ASCII (HTTP headers can\'t carry other characters); write accented letters without accents.';
       if (!/[^\s@]+@[^\s@]+\.[^\s@]+/.test(v) || v.split(/\s+/).length < 2) return `"${v}" does not look like "Your Name you@example.com".`;
       return undefined;
     },
@@ -60,7 +67,7 @@ function specFor(envVar: string): EnvVarSpec {
       placeholder: '<value>',
       help: '',
       secret: true,
-      check: (v) => (UNSAFE.test(v) ? 'That value contains quotes or a backslash; set the environment variable yourself instead.' : undefined),
+      check: (v) => (CONTROL.test(v) ? 'That value contains control characters.' : undefined),
     }
   );
 }
@@ -78,10 +85,10 @@ const ENV_FILE_HEADER = '# Capinaut Data Provider settings, written by capinaut.
 
 /** Sets `export VAR='value'` in the env file, keeping every other line. */
 function writeEnvFile(file: string, envVar: string, value: string): void {
-  const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => l !== '') : [];
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l !== '') : [];
   const kept = lines.filter((l) => !new RegExp(`^(export\\s+)?${envVar}=`).test(l) && !l.startsWith('# CEEWire Data Provider key'));
   if (!kept.includes(ENV_FILE_HEADER)) kept.unshift(ENV_FILE_HEADER);
-  kept.push(`export ${envVar}='${value}'`);
+  kept.push(`export ${envVar}=${shellQuote(value)}`);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   writeFileSync(file, kept.join('\n') + '\n', { mode: 0o600 });
   chmodSync(file, 0o600);
@@ -116,7 +123,8 @@ export async function ensureKey(opts: {
   ).trim();
   if (!value) return { status: 'missing', messages: [`Skipped ${envVar}. ${howTo}`] };
   const problem = spec.check(value);
-  if (problem) throw new Error(problem);
+  // Treated as skipped rather than thrown: the configs are already written by now.
+  if (problem) return { status: 'missing', messages: [`Did not save ${envVar}: ${problem} ${howTo}`] };
   for (const dir of opts.forbiddenDirs) {
     if (isInside(file, dir)) throw new Error(`Refusing to store ${envVar} inside ${dir}. Set ${envVar} in your shell profile instead.`);
   }

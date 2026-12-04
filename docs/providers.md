@@ -2,7 +2,7 @@
 
 The pack connects to Data Providers that implement the [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.x: MCP (Streamable HTTP for remote providers, stdio for local ones), eight core tools (`describe_provider`, `resolve`, `get_issuer`, `list_filings`, `search_documents`, `read_document`, `list_concepts`, `get_facts`) plus optional capabilities (`get_prices`/`get_fx`, `get_estimates`, `list_events`), and a `source` block on every result.
 
-Two connections ship. `capinaut install` writes both by default; `--providers ceewire` or `--providers sec` picks one, and `capinaut uninstall` removes both (or those named with `--providers`). The skills pick the provider whose `describe_provider` Regions cover the company.
+Two connections ship. `capinaut install` writes both by default; `--providers ceewire` or `--providers sec` picks one, and `capinaut uninstall` removes both along with the skills (with `--providers`, only the named connections, and the skills stay). If your config already has a `ceewire` or `sec` server that isn't the pack's, install stops without writing anything; leave that provider out with `--providers`, or replace it with `--force` (Claude Code only; for Codex, remove it from config.toml yourself). The skills pick the provider whose `describe_provider` Regions cover the company.
 
 ## CEEWire (shipped)
 

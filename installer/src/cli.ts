@@ -27,7 +27,8 @@ install      Copies the pack's skills into the harness's skills folder and write
              sec (Capinaut SEC, US SEC filings; runs locally with uvx, needs your SEC identity).
              Configs reference CEEWIRE_API_KEY and CAPINAUT_SEC_IDENTITY by name; their values are
              never written into a config or a project.
-uninstall    Removes the pack's skills and the connections (--all: also skills added with add-skills).
+uninstall    Removes the pack's skills and the connections (--all: also skills added with add-skills;
+             --providers: only those connections, keeping the skills).
 add-skills   Copies every SKILL.md skill found in a git repository or folder ("skills from anywhere").
 init         Creates a research folder (FORMAT.md): AGENTS.md/CLAUDE.md, Methods, Mandates, and
              anchored Claude Code permission rules in .claude/settings.json.
@@ -36,6 +37,7 @@ check        Validates a research folder, Dossier or file against FORMAT.md.
 Scopes:      user (default): ~/.claude, ~/.claude.json | ~/.agents/skills, $CODEX_HOME/config.toml
              project (default when --dir is given): <dir>/.claude, <dir>/.mcp.json | <dir>/.agents/skills, <dir>/.codex/config.toml
 --providers    comma-separated connections to install or remove (default: ${providerNames().join(',')})
+--force        replace skills, and Claude Code servers named ceewire or sec, that the pack didn't write
 --home <path>  use this instead of your home directory for user scope (sandboxes, tests)
 
 Planned harnesses (not implemented yet): ${PLANNED.join(', ')}.`;
@@ -98,7 +100,7 @@ export function selectConnections(list?: string): ProviderConnection[] {
 /** Is an executable named `command` on the PATH in env? */
 export function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
   const exts = process.platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
-  for (const dir of (env.PATH ?? '').split(delimiter).filter(Boolean)) {
+  for (const dir of (env.PATH ?? '').split(delimiter).map((d) => d.replace(/^"(.*)"$/, '$1')).filter(Boolean)) {
     for (const ext of exts) {
       const path = join(dir, command + ext);
       try {
@@ -120,6 +122,9 @@ export async function install(opts: TargetOptions & { force?: boolean; prompt?: 
   const { skills, problems } = findSkills(packSkillsDir());
   for (const p of problems) throw new Error(`pack skill problem: ${p.path}: ${p.problem}`);
 
+  // Refuse before writing anything, so a conflict doesn't leave a half-done install.
+  for (const conn of conns) harness.checkServer(target, conn, { force: opts.force });
+
   io.log(`Installing Capinaut Harness Pack ${version} for ${harness.label} (${target.scope} scope)`);
   const skillsDir = harness.skillsDir(target);
   const copied = copySkills(skills, skillsDir, { source: `capinaut@${version}`, pack: true, version, force: opts.force });
@@ -128,7 +133,7 @@ export async function install(opts: TargetOptions & { force?: boolean; prompt?: 
   for (const s of copied.skipped) io.log(`  skipped   ${s.name}: ${s.reason}`);
 
   io.log('Data Provider connections:');
-  for (const conn of conns) io.log(describe(harness.writeServer(target, conn), conn.name));
+  for (const conn of conns) io.log(describe(harness.writeServer(target, conn, { force: opts.force }), conn.name));
 
   const messages: string[] = [];
   for (const conn of conns) {
@@ -156,8 +161,11 @@ export async function uninstall(opts: TargetOptions & { all?: boolean; providers
   const conns = selectConnections(opts.providers);
   const skillsDir = harness.skillsDir(target);
   io.log(`Uninstalling Capinaut Harness Pack from ${harness.label} (${target.scope} scope)`);
-  const removed = removeSkills(skillsDir, { all: opts.all });
-  io.log(removed.length ? `  removed skills: ${removed.join(', ')}` : `  no capinaut skills in ${skillsDir}`);
+  // --providers removes just those connections; the skills go only on a full uninstall.
+  if (opts.providers === undefined) {
+    const removed = removeSkills(skillsDir, { all: opts.all });
+    io.log(removed.length ? `  removed skills: ${removed.join(', ')}` : `  no capinaut skills in ${skillsDir}`);
+  }
   for (const conn of conns) io.log(describe(harness.removeServer(target, conn), conn.name));
   io.log(`  - Values you saved (the key, the SEC identity) stay in ${keyEnvFile(configHome(opts, io.env, target.home))}; delete it yourself if you no longer need it.`);
 }

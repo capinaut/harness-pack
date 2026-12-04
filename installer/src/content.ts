@@ -81,8 +81,8 @@ export function parseConnection(name: string, server: any): ProviderConnection {
   if ((server?.type ?? 'stdio') === 'stdio' && typeof server?.command === 'string') {
     const args = server.args ?? [];
     if (!Array.isArray(args) || args.some((a: unknown) => typeof a !== 'string')) throw new Error(`${where}: args must be strings`);
-    const envVars = Object.entries<string>(server.env ?? {}).map(([key, value]) => {
-      if (ENV_REF.exec(value)?.[1] !== key) throw new Error(`${where}: env.${key} must be "\${${key}}" (pass the variable through; never a value)`);
+    const envVars = Object.entries<unknown>(server.env ?? {}).map(([key, value]) => {
+      if (typeof value !== 'string' || ENV_REF.exec(value)?.[1] !== key) throw new Error(`${where}: env.${key} must be "\${${key}}" (pass the variable through; never a value)`);
       return key;
     });
     return { kind: 'local', name, command: server.command, args, envVars };
