@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import type { Io } from '../src/cli.ts';
 
 export const SECRET = 'sk-live-THIS-IS-A-SECRET-0123456789';
+export const IDENTITY = 'Jane Analyst jane.analyst@example.com';
+
+/** Every variable the shipped connections need, set (values must never reach a config). */
+export const FULL_ENV = { CEEWIRE_API_KEY: SECRET, CAPINAUT_SEC_IDENTITY: IDENTITY };
 
 export function tempDir(t: { after: (fn: () => void) => void }, prefix = 'capinaut-test-'): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));

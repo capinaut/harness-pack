@@ -1,29 +1,34 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkPath, formatFindings } from './check.ts';
-import { ceewireServer, packSkillsDir, packVersion } from './content.ts';
+import { connectionEnvVars, packSkillsDir, packVersion, providerConnections, type ProviderConnection } from './content.ts';
 import { HARNESSES, PLANNED, type Change, type HarnessId, type Scope, type Target } from './harnesses.ts';
-import { ensureKey, hiddenPrompt, type PromptFn } from './key.ts';
+import { ensureKey, keyEnvFile, terminalPrompt, type PromptFn } from './key.ts';
 import { initResearchFolder } from './research-folder.ts';
 import { copySkills, findSkills, removeSkills } from './skills.ts';
 
-const HELP = `capinaut: the Capinaut Harness Pack installer
+const providerNames = () => providerConnections().map((c) => c.name);
+
+const helpText = () => `capinaut: the Capinaut Harness Pack installer
 
 Usage:
-  capinaut install --harness <claude|codex> [--scope user|project] [--dir <path>] [--force] [--no-prompt]
-  capinaut uninstall --harness <claude|codex> [--scope user|project] [--dir <path>] [--all]
+  capinaut install --harness <claude|codex> [--scope user|project] [--dir <path>] [--providers ceewire,sec] [--force] [--no-prompt]
+  capinaut uninstall --harness <claude|codex> [--scope user|project] [--dir <path>] [--providers ceewire,sec] [--all]
   capinaut add-skills <git-url|owner/repo|folder> --harness <claude|codex> [--scope …] [--dir …] [--only a,b] [--path sub/dir] [--force]
   capinaut init <folder> [--force]
   capinaut check <folder|file>
   capinaut --version
 
-install      Copies the pack's skills into the harness's skills folder and writes the CEEWire
-             Data Provider connection into its config. The API key is referenced through the
-             CEEWIRE_API_KEY environment variable; it is never written into a config or a project.
-uninstall    Removes the pack's skills and the connection (--all: also skills added with add-skills).
+install      Copies the pack's skills into the harness's skills folder and writes the Data Provider
+             connections into its config: ceewire (CEEWire, CEE & Turkey; remote, with your key) and
+             sec (Capinaut SEC, US SEC filings; runs locally with uvx, needs your SEC identity).
+             Configs reference CEEWIRE_API_KEY and CAPINAUT_SEC_IDENTITY by name; their values are
+             never written into a config or a project.
+uninstall    Removes the pack's skills and the connections (--all: also skills added with add-skills;
+             --providers: only those connections, keeping the skills).
 add-skills   Copies every SKILL.md skill found in a git repository or folder ("skills from anywhere").
 init         Creates a research folder (FORMAT.md): AGENTS.md/CLAUDE.md, Methods, Mandates, and
              anchored Claude Code permission rules in .claude/settings.json.
@@ -31,6 +36,8 @@ check        Validates a research folder, Dossier or file against FORMAT.md.
 
 Scopes:      user (default): ~/.claude, ~/.claude.json | ~/.agents/skills, $CODEX_HOME/config.toml
              project (default when --dir is given): <dir>/.claude, <dir>/.mcp.json | <dir>/.agents/skills, <dir>/.codex/config.toml
+--providers    comma-separated connections to install or remove (default: ${providerNames().join(',')})
+--force        replace skills, and Claude Code servers named ceewire or sec, that the pack didn't write
 --home <path>  use this instead of your home directory for user scope (sandboxes, tests)
 
 Planned harnesses (not implemented yet): ${PLANNED.join(', ')}.`;
@@ -44,7 +51,7 @@ export interface Io {
 const defaultIo = (): Io => ({
   log: (line) => console.log(line),
   env: process.env,
-  prompt: process.stdin.isTTY && process.stdout.isTTY ? hiddenPrompt : undefined,
+  prompt: process.stdin.isTTY && process.stdout.isTTY ? terminalPrompt : undefined,
 });
 
 interface TargetOptions {
@@ -71,19 +78,52 @@ function configHome(opts: TargetOptions, env: NodeJS.ProcessEnv, home: string): 
   return opts.home ? join(home, '.config') : resolve(env.XDG_CONFIG_HOME || join(home, '.config'));
 }
 
-function describe(change: Change): string {
+function describe(change: Change, server: string): string {
   const note = change.note ? ` (${change.note})` : '';
-  return `  ${change.kind.padEnd(9)} ${change.path}${note}`;
+  return `  ${change.kind.padEnd(9)} ${server}: ${change.path}${note}`;
 }
 
 export class UsageError extends Error {}
 
-export async function install(opts: TargetOptions & { force?: boolean; prompt?: boolean }, io: Io = defaultIo()): Promise<void> {
+/** Picks connections by name (default: all of them, in .mcp.json order). */
+export function selectConnections(list?: string): ProviderConnection[] {
+  const all = providerConnections();
+  if (list === undefined) return all;
+  const wanted = list.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!wanted.length) throw new UsageError(`--providers needs at least one of ${all.map((c) => c.name).join(', ')}`);
+  for (const name of wanted) {
+    if (!all.some((c) => c.name === name)) throw new UsageError(`unknown provider "${name}" (choose from ${all.map((c) => c.name).join(', ')})`);
+  }
+  return all.filter((c) => wanted.includes(c.name));
+}
+
+/** Is an executable named `command` on the PATH in env? */
+export function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
+  const exts = process.platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
+  for (const dir of (env.PATH ?? '').split(delimiter).map((d) => d.replace(/^"(.*)"$/, '$1')).filter(Boolean)) {
+    for (const ext of exts) {
+      const path = join(dir, command + ext);
+      try {
+        if (!statSync(path).isFile()) continue;
+        accessSync(path, constants.X_OK);
+        return true;
+      } catch {
+        // not here
+      }
+    }
+  }
+  return false;
+}
+
+export async function install(opts: TargetOptions & { force?: boolean; prompt?: boolean; providers?: string }, io: Io = defaultIo()): Promise<void> {
   const { harness, target } = resolveTarget(opts, io.env);
-  const server = ceewireServer();
+  const conns = selectConnections(opts.providers);
   const version = packVersion();
   const { skills, problems } = findSkills(packSkillsDir());
   for (const p of problems) throw new Error(`pack skill problem: ${p.path}: ${p.problem}`);
+
+  // Refuse before writing anything, so a conflict doesn't leave a half-done install.
+  for (const conn of conns) harness.checkServer(target, conn, { force: opts.force });
 
   io.log(`Installing Capinaut Harness Pack ${version} for ${harness.label} (${target.scope} scope)`);
   const skillsDir = harness.skillsDir(target);
@@ -92,29 +132,46 @@ export async function install(opts: TargetOptions & { force?: boolean; prompt?: 
   for (const name of copied.installed) io.log(`  installed ${name}`);
   for (const s of copied.skipped) io.log(`  skipped   ${s.name}: ${s.reason}`);
 
-  io.log('Data Provider connection:');
-  io.log(describe(harness.writeServer(target, server)));
+  io.log('Data Provider connections:');
+  for (const conn of conns) io.log(describe(harness.writeServer(target, conn, { force: opts.force }), conn.name));
 
-  const key = await ensureKey({
-    envVar: server.bearerEnvVar,
-    env: io.env,
-    configHome: configHome(opts, io.env, target.home),
-    forbiddenDirs: target.scope === 'project' ? [target.dir] : [],
-    prompt: opts.prompt === false ? undefined : io.prompt,
-  });
-  for (const m of [...key.messages, ...harness.notes(target, server)]) io.log(`  - ${m}`);
+  const messages: string[] = [];
+  for (const conn of conns) {
+    if (conn.kind === 'local' && !onPath(conn.command, io.env)) {
+      const fix = conn.command === 'uvx' ? 'Install uv (https://docs.astral.sh/uv/getting-started/installation/)' : `Install ${conn.command}`;
+      messages.push(`Warning: "${conn.command}" is not on your PATH, so the ${conn.name} connection can't start. ${fix}, or leave it out with --providers.`);
+    }
+    if (conn.kind === 'local' && conn.args.some((a) => a.startsWith('git+')) && !onPath('git', io.env)) {
+      messages.push(`Warning: "git" is not on your PATH; uvx needs it to fetch the ${conn.name} server from GitHub until it is on PyPI. Install git, or leave it out with --providers.`);
+    }
+    for (const envVar of connectionEnvVars(conn)) {
+      const outcome = await ensureKey({
+        envVar,
+        env: io.env,
+        configHome: configHome(opts, io.env, target.home),
+        forbiddenDirs: target.scope === 'project' ? [target.dir] : [],
+        prompt: opts.prompt === false ? undefined : io.prompt,
+      });
+      messages.push(...outcome.messages);
+    }
+  }
+  for (const m of [...messages, ...harness.notes(target, conns)]) io.log(`  - ${m}`);
   io.log('Next: create a research folder with  npx capinaut init <folder>  and start the harness there.');
 }
 
-export async function uninstall(opts: TargetOptions & { all?: boolean }, io: Io = defaultIo()): Promise<void> {
+export async function uninstall(opts: TargetOptions & { all?: boolean; providers?: string }, io: Io = defaultIo()): Promise<void> {
   const { harness, target } = resolveTarget(opts, io.env);
-  const server = ceewireServer();
+  const conns = selectConnections(opts.providers);
   const skillsDir = harness.skillsDir(target);
   io.log(`Uninstalling Capinaut Harness Pack from ${harness.label} (${target.scope} scope)`);
-  const removed = removeSkills(skillsDir, { all: opts.all });
-  io.log(removed.length ? `  removed skills: ${removed.join(', ')}` : `  no capinaut skills in ${skillsDir}`);
-  io.log(describe(harness.removeServer(target, server)));
-  io.log(`  - The key (if you saved one) stays in ${join(configHome(opts, io.env, target.home), 'capinaut', 'env')}; delete it yourself if you no longer need it.`);
+  // --providers removes just those connections; the skills go only on a full uninstall.
+  if (opts.providers === undefined) {
+    const removed = removeSkills(skillsDir, { all: opts.all });
+    io.log(removed.length ? `  removed skills: ${removed.join(', ')}` : `  no capinaut skills in ${skillsDir}`);
+  }
+  for (const conn of conns) io.log(describe(harness.removeServer(target, conn), conn.name));
+  const envFile = keyEnvFile(configHome(opts, io.env, target.home));
+  if (existsSync(envFile)) io.log(`  - Values you saved (the key, the SEC identity) stay in ${envFile}; delete it yourself if you no longer need it.`);
 }
 
 /** Turns "owner/repo", URLs and folders into a local folder. Returns a cleanup function. */
@@ -179,6 +236,7 @@ export async function main(argv: string[], io: Io = defaultIo()): Promise<number
         all: { type: 'boolean' },
         only: { type: 'string' },
         path: { type: 'string' },
+        providers: { type: 'string' },
         'no-prompt': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
@@ -190,7 +248,7 @@ export async function main(argv: string[], io: Io = defaultIo()): Promise<number
       return 0;
     }
     if (values.help || !command) {
-      io.log(HELP);
+      io.log(helpText());
       return command || values.help ? 0 : 1;
     }
     switch (command) {

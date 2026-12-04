@@ -2,7 +2,7 @@
   "name": "capinaut",
   "displayName": "Capinaut Harness Pack",
   "version": "0.1.0",
-  "description": "Fundamental research skills (deep-dive, thesis, monitor, decision, comps, memo) that follow the Capinaut research folder format and citation syntax v0, with the CEEWire Data Provider connection (Capinaut Data Provider Protocol 0.x).",
+  "description": "Fundamental research skills (deep-dive, thesis, monitor, decision, comps, memo) that follow the Capinaut research folder format and citation syntax v0, with the CEEWire and Capinaut SEC Data Provider connections (Capinaut Data Provider Protocol 0.x).",
   "author": {
     "name": "Capinaut",
     "url": "https://github.com/capinaut"

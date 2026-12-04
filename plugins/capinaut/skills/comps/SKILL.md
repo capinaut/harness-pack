@@ -12,12 +12,12 @@ Writes `dossiers/<ID>/notes/<date>-comps.md` and `dossiers/<ID>/calcs/<date>-com
 
 Follow the research folder's standing instructions (`AGENTS.md`). In short: cite every figure with a full source block footnote and every computed figure with its calc row; never convert, annualise or restate silently, and convert currencies only with `get_fx`; Data Provider tools first, web only for gaps and labelled.
 
-Data Provider tools are named by protocol name (`resolve`, `get_facts`, …); your harness may prefix them with the connection name (`mcp__ceewire__…`, `mcp__plugin_capinaut_ceewire__…`).
+Data Provider tools are named by protocol name (`resolve`, `get_facts`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin.
 
 ## Steps
 
 1. **Peers.** Use the peers the user named. Otherwise propose 3–6 peers (same business, similar size, preferably the same Region) with a one-line reason each, and confirm with the user before pulling data. Never pick peers silently.
-2. **Resolve** each company with `resolve` (ticker + MIC, ISIN or name); keep `issuer_id` and `listing_id` per provider. A peer the connected providers don't cover is listed as a gap; use the web for it only if the user agrees, labelled `provider=web`.
+2. **Resolve** each company with `resolve` (ticker + MIC, ISIN or name) on the provider whose `describe_provider` Regions cover it (call `describe_provider` once on each connected provider; if unsure, try `resolve` on each); keep `issuer_id` and `listing_id` per provider. A peer the connected providers don't cover is listed as a gap; use the web for it only if the user agrees, labelled `provider=web`.
 3. **Metrics.** Use the metrics the user named, else those the Playbook or Mandate cares about (for banks: P/TBV, ROTCE, CET1, NIM, cost/income; for others: EV/EBIT, P/E, revenue growth, margins, net debt/EBITDA). Write the metric definitions at the top of the note.
 4. **Same periods, same basis.** For each company: `list_concepts` to find the matching concepts, then `get_facts` for the same fiscal periods (say when fiscal years end on different dates). Record the reporting basis (consolidated, IFRS or local GAAP). Never annualise a partial period silently: compare like periods or mark the annualisation in a calc row.
 5. **Prices and shares.** With the `prices` capability, `get_prices` for each Listing on the same date (the research cutoff or the last common trading day). Share counts from `get_facts` or the filing, as of a stated date.

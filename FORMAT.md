@@ -132,7 +132,7 @@ positions:                         # one entry per provider and Region with the 
     cursor: "000001734567-0042"    # next_cursor from list_events, opaque
     saved_at: 2026-12-03T07:00:00Z
 filings_checked_through:           # fallback for providers without the events capability
-  - provider: edgar
+  - provider: capinaut-sec
     date: 2026-12-02
 reference_date: 2026-11-21         # the reference view's date; where monitoring started
 ---
@@ -355,7 +355,7 @@ The **first key decides the kind of source**: `provider`, `note`, `analyst` or `
 
 | # | Key | Required | From the protocol `source` block |
 |---|---|---|---|
-| 1 | `provider` | yes | `provider` (e.g. `ceewire`, `edgar`); `web` for a web page not served by a provider |
+| 1 | `provider` | yes | `provider` (e.g. `ceewire`, `capinaut-sec`); `web` for a web page not served by a provider |
 | 2 | `doc` | one of `doc`, `url`, `dataset` | `document_id` |
 | 3 | `url` | ″ | `url` (required for `provider=web`) |
 | 4 | `dataset` | ″ | `dataset` (prices, FX) |

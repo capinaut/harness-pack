@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { checkPath, formatFindings } from '../installer/src/check.ts';
 import { readFrontMatter } from '../installer/src/frontmatter.ts';
-import { BUNDLED_PATHS } from '../installer/src/content.ts';
+import { BUNDLED_PATHS, parseConnection } from '../installer/src/content.ts';
 import { findSkills, SKILL_NAME } from '../installer/src/skills.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -49,10 +49,23 @@ for (const entry of market.plugins ?? []) {
   }
   if (existsSync(join(dir, '.mcp.json'))) {
     const mcp = json(join(relative(root, dir), '.mcp.json'));
-    for (const [name, server] of Object.entries<any>(mcp.mcpServers ?? {})) {
-      if (server.url && server.type !== 'http') fail(`${entry.source}/.mcp.json: ${name}: remote servers need "type": "http"`);
+    const servers = Object.entries<any>(mcp.mcpServers ?? {});
+    if (!servers.length) fail(`${entry.source}/.mcp.json: no servers`);
+    for (const [name, server] of servers) {
+      const where = `${entry.source}/.mcp.json: ${name}`;
+      // Connection names become tool prefixes (mcp__<name>__…) and permission rules; keep them short and stable.
+      if (!/^[a-z][a-z0-9]*$/.test(name)) fail(`${where}: connection names must be lowercase letters and digits`);
+      if (server.url && server.type !== 'http') fail(`${where}: remote servers need "type": "http"`);
+      if (server.command && server.type !== 'stdio') fail(`${where}: local servers need "type": "stdio"`);
       for (const [h, value] of Object.entries<string>(server.headers ?? {})) {
-        if (/^Bearer /.test(value) && !/^Bearer \$\{[A-Z_][A-Z0-9_]*\}$/.test(value)) fail(`${entry.source}/.mcp.json: ${name}: ${h} must reference an env var, never a literal token`);
+        if (/^Bearer /.test(value) && !/^Bearer \$\{[A-Z_][A-Z0-9_]*\}$/.test(value)) fail(`${where}: ${h} must reference an env var, never a literal token`);
+      }
+      // The installer reads this file too (one source of truth): every entry must be one it can write,
+      // with env values that only pass a variable through, never a literal value.
+      try {
+        parseConnection(name, server);
+      } catch (err) {
+        fail((err as Error).message);
       }
     }
   }

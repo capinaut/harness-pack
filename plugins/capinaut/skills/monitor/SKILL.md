@@ -14,7 +14,7 @@ Monitoring looks past the research cutoff on purpose. The cutoff applies only to
 
 Follow the research folder's standing instructions (`AGENTS.md`). In short: cite every figure with a full source block footnote; never convert, annualise or restate silently; Data Provider tools first; you write `events.md` and proposals only, never `thesis.md`.
 
-Data Provider tools are named by protocol name (`list_events`, `list_filings`, …); your harness may prefix them with the connection name (`mcp__ceewire__…`, `mcp__plugin_capinaut_ceewire__…`). If several providers are connected, repeat the steps for each one that covers the company.
+Data Provider tools are named by protocol name (`list_events`, `list_filings`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin. If several providers are connected, repeat the steps for each one that covers the company.
 
 ## Steps
 

@@ -5,7 +5,7 @@
 //    Node refuses to strip types in files under node_modules, which is where
 //    npx installs the package.
 // 2. assets/: a copy of the pack's content (skills, instructions, Methods,
-//    Mandates, FORMAT.md, the CEEWire connection) from the repository, the
+//    Mandates, FORMAT.md, the Data Provider connections) from the repository, the
 //    single source. Not checked in.
 // 3. LICENSE copied from the repository root.
 

@@ -12,7 +12,7 @@ Writes `dossiers/<ID>/proposals/<date>-decision-<action>.md`. The analyst signs 
 
 Follow the research folder's standing instructions (`AGENTS.md`). In short: cite every figure with a full source block footnote and every computed figure with its calc row; never convert or restate silently; you write proposals only.
 
-Data Provider tools are named by protocol name (`get_prices`, `get_fx`, …); your harness may prefix them with the connection name (`mcp__ceewire__…`, `mcp__plugin_capinaut_ceewire__…`).
+Data Provider tools are named by protocol name (`get_prices`, `get_fx`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin.
 
 ## Steps
 
