@@ -141,9 +141,6 @@ export async function install(opts: TargetOptions & { force?: boolean; prompt?: 
       const fix = conn.command === 'uvx' ? 'Install uv (https://docs.astral.sh/uv/getting-started/installation/)' : `Install ${conn.command}`;
       messages.push(`Warning: "${conn.command}" is not on your PATH, so the ${conn.name} connection can't start. ${fix}, or leave it out with --providers.`);
     }
-    if (conn.kind === 'local' && conn.args.some((a) => a.startsWith('git+')) && !onPath('git', io.env)) {
-      messages.push(`Warning: "git" is not on your PATH; uvx needs it to fetch the ${conn.name} server from GitHub until it is on PyPI. Install git, or leave it out with --providers.`);
-    }
     for (const envVar of connectionEnvVars(conn)) {
       const outcome = await ensureKey({
         envVar,

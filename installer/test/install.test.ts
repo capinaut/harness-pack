@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { addSkills, install, main, uninstall } from '../src/cli.ts';
 import { parseConnection, providerConnections } from '../src/content.ts';
-import { SHIPPED_REFS, tomlBegin } from '../src/harnesses.ts';
+import { EARLIER_ARGS, tomlBegin } from '../src/harnesses.ts';
 import { MANIFEST_FILE } from '../src/skills.ts';
 import { FULL_ENV, IDENTITY, SECRET, captureIo, filesContaining, readTree, tempDir } from './helpers.ts';
 
@@ -16,7 +16,7 @@ const PLUGIN_MCP = JSON.parse(readFileSync(join(repo, 'plugins', 'capinaut', '.m
 const SEC_TOML =
   '[mcp_servers.sec]\n' +
   'command = "uvx"\n' +
-  'args = ["--from", "git+https://github.com/capinaut/provider-sec@v0.1.0", "capinaut-sec", "serve", "--stdio"]\n' +
+  'args = ["capinaut-sec@0.1.0", "serve", "--stdio"]\n' +
   'env_vars = ["CAPINAUT_SEC_IDENTITY"]\n' +
   'startup_timeout_sec = 60\n';
 const CEEWIRE_TOML = '[mcp_servers.ceewire]\nurl = "https://mcp.ceewire.com/mcp"\nbearer_token_env_var = "CEEWIRE_API_KEY"\n';
@@ -35,13 +35,12 @@ function assertNoValues(dir: string): void {
 }
 
 /** A PATH holding only an executable `uvx` stub (or none). */
-function fakePath(t: { after: (fn: () => void) => void }, withUvx: boolean, withGit = withUvx): string {
+function fakePath(t: { after: (fn: () => void) => void }, withUvx: boolean): string {
   const bin = join(tempDir(t, 'capinaut-path-'), 'bin');
   mkdirSync(bin);
-  for (const [name, wanted] of [['uvx', withUvx], ['git', withGit]] as const) {
-    if (!wanted) continue;
-    writeFileSync(join(bin, name), '#!/bin/sh\nexit 0\n');
-    chmodSync(join(bin, name), 0o755);
+  if (withUvx) {
+    writeFileSync(join(bin, 'uvx'), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(bin, 'uvx'), 0o755);
   }
   return bin;
 }
@@ -53,7 +52,7 @@ test('the shipped .mcp.json parses into a remote ceewire and a local sec connect
       kind: 'local',
       name: 'sec',
       command: 'uvx',
-      args: ['--from', 'git+https://github.com/capinaut/provider-sec@v0.1.0', 'capinaut-sec', 'serve', '--stdio'],
+      args: ['capinaut-sec@0.1.0', 'serve', '--stdio'],
       envVars: ['CAPINAUT_SEC_IDENTITY'],
     },
   ]);
@@ -176,10 +175,6 @@ for (const harness of ['claude', 'codex'] as const) {
     await install({ harness, dir }, missing);
     assert.ok(missing.lines.some((l) => /"uvx" is not on your PATH.*sec connection/.test(l)), missing.lines.join('\n'));
 
-    const noGit = captureIo({ ...FULL_ENV, PATH: fakePath(t, true, false) });
-    await install({ harness, dir }, noGit);
-    assert.ok(noGit.lines.some((l) => /"git" is not on your PATH.*sec server/.test(l)), noGit.lines.join('\n'));
-
     const present = captureIo({ ...FULL_ENV, PATH: `"${fakePath(t, true)}"` }); // quoted, as Windows allows
     await install({ harness, dir }, present);
     assert.ok(!present.lines.some((l) => /not on your PATH/.test(l)), present.lines.join('\n'));
@@ -266,17 +261,19 @@ test('codex: re-running install on a CRLF config.toml changes nothing', async (t
   assert.equal(readFileSync(path, 'utf8'), 'model = "x"\r\n');
 });
 
-test("claude: an entry from an earlier pinned tag is the pack's own: install updates it, uninstall removes it", async (t) => {
-  const dir = tempDir(t);
-  const path = join(dir, '.mcp.json');
-  const older = structuredClone(PLUGIN_MCP.sec);
-  older.args = older.args.map((a: string) => a.replace('@v0.1.0', '')); // the unpinned command an earlier pack wrote
-  writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
-  await install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV));
-  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).mcpServers.sec.args, PLUGIN_MCP.sec.args);
-  writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
-  await uninstall({ harness: 'claude', dir, providers: 'sec' }, captureIo());
-  assert.ok(!existsSync(path) || !JSON.parse(readFileSync(path, 'utf8')).mcpServers?.sec);
+test("claude: an entry an earlier pack wrote (the git commands) is the pack's own: install updates it, uninstall removes it", async (t) => {
+  assert.equal(EARLIER_ARGS.sec.length, 2);
+  for (const args of EARLIER_ARGS.sec) {
+    const dir = tempDir(t);
+    const path = join(dir, '.mcp.json');
+    const older = { ...structuredClone(PLUGIN_MCP.sec), args };
+    writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
+    await install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV));
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).mcpServers.sec.args, PLUGIN_MCP.sec.args);
+    writeFileSync(path, JSON.stringify({ mcpServers: { sec: older } }));
+    await uninstall({ harness: 'claude', dir, providers: 'sec' }, captureIo());
+    assert.ok(!existsSync(path) || !JSON.parse(readFileSync(path, 'utf8')).mcpServers?.sec);
+  }
 });
 
 test('codex: uninstall leaves the rest of config.toml exactly as written', async (t) => {
@@ -289,16 +286,6 @@ test('codex: uninstall leaves the rest of config.toml exactly as written', async
   await uninstall({ harness: 'codex', dir, providers: 'sec' }, captureIo());
   await uninstall({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
   assert.equal(readFileSync(path, 'utf8'), mine);
-});
-
-test('every provider ref the pack ships is in SHIPPED_REFS', () => {
-  for (const conn of providerConnections()) {
-    if (conn.kind !== 'local') continue;
-    for (const arg of conn.args.filter((a) => a.startsWith('git+'))) {
-      const ref = /@([^/@]+)$/.exec(arg)?.[1] ?? '';
-      assert.ok(SHIPPED_REFS.includes(ref), `${arg}: add "${ref}" to SHIPPED_REFS`);
-    }
-  }
 });
 
 test('an identity already in the environment that is malformed gets a warning', async (t) => {
@@ -316,11 +303,11 @@ test('codex: a deleted end marker cannot join two blocks and hide a user server'
   await assert.rejects(install({ harness: 'codex', dir, providers: 'sec' }, captureIo(FULL_ENV)), /already defines \[mcp_servers\.sec\]/);
 });
 
-test("claude: a provider ref the pack never shipped is the user's own pin", async (t) => {
+test("claude: a provider version the pack never shipped is the user's own pin", async (t) => {
   const dir = tempDir(t);
   const path = join(dir, '.mcp.json');
   const theirs = structuredClone(PLUGIN_MCP.sec);
-  theirs.args = theirs.args.map((a: string) => a.replace('@v0.1.0', '@main'));
+  theirs.args = ['--from', 'git+https://github.com/capinaut/provider-sec@main', 'capinaut-sec', 'serve', '--stdio'];
   writeFileSync(path, JSON.stringify({ mcpServers: { sec: theirs } }));
   await assert.rejects(install({ harness: 'claude', dir, providers: 'sec' }, captureIo(FULL_ENV)), /isn't the pack's/);
   await uninstall({ harness: 'claude', dir, providers: 'sec' }, captureIo());

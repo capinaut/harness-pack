@@ -24,13 +24,13 @@ The connection is named `sec`, so its tools appear as `mcp__sec__<tool>` (instal
 
 | Harness | Where | Config |
 |---|---|---|
-| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["--from", "git+https://github.com/capinaut/provider-sec@v0.1.0", "capinaut-sec", "serve", "--stdio"], "env": {"CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"}}` |
+| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["capinaut-sec@0.1.0", "serve", "--stdio"], "env": {"CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"}}` |
 | Claude Code (installer) | `~/.claude.json` or `<project>/.mcp.json` | same entry under `mcpServers.sec` |
 | Codex (installer) | `$CODEX_HOME/config.toml` or `<project>/.codex/config.toml` | `[mcp_servers.sec]` with `command = "uvx"`, the same `args`, `env_vars = ["CAPINAUT_SEC_IDENTITY"]` and `startup_timeout_sec = 60` |
 
-**Requirements.** [uv](https://docs.astral.sh/uv/getting-started/installation/) and, until the provider is on PyPI, git on your `PATH` (the harness runs `uvx`, which fetches and caches the server and Python 3.11+ on first start). `capinaut install` warns when either is missing.
+**Requirements.** [uv](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH` (the harness runs `uvx`, which fetches the server from PyPI and caches it, with Python 3.11+, on first start). `capinaut install` warns when it is missing.
 
-**First start.** The first `uvx` run downloads a few hundred MB (the server, its dependencies and possibly Python), which can outlast Claude Code's MCP startup timeout. Warm the cache once with `uvx --from git+https://github.com/capinaut/provider-sec@v0.1.0 capinaut-sec --help`, or start Claude Code that first time with `MCP_TIMEOUT=120000`. Codex gets `startup_timeout_sec = 60` in its config.
+**First start.** The first `uvx` run downloads a few hundred MB (the server, its dependencies and possibly Python), which can outlast Claude Code's MCP startup timeout. Warm the cache once with `uvx capinaut-sec@0.1.0 --help`, or start Claude Code that first time with `MCP_TIMEOUT=120000`. Codex gets `startup_timeout_sec = 60` in its config.
 
 **Your SEC identity.** SEC [requires every automated client](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) to send a name and contact email as its User-Agent, and blocks clients that don't. Set it to **your own** name and email in the shell you start the harness from:
 
@@ -45,7 +45,7 @@ If the variable is unset, Claude Code still loads the config, shows `Missing env
 
 `CAPINAUT_SEC_MAX_RPS` reaches the server in Claude Code, which starts stdio servers with your environment. The Codex block forwards only the identity; the default rate is fine for interactive research.
 
-**Command until PyPI.** The package isn't on PyPI yet, so the configs run it from git: `uvx --from git+https://github.com/capinaut/provider-sec@v0.1.0 capinaut-sec serve --stdio`. It is pinned to the provider's `v0.1.0` tag, so a later push to the provider can't change what runs on your machine; the pack bumps the tag when the provider releases. When it is published, the command becomes `uvx capinaut-sec serve --stdio` and the pack will switch to it; the connection name `sec` stays the same.
+**Pinned version.** The configs run [`capinaut-sec`](https://pypi.org/project/capinaut-sec/) from PyPI pinned to a release (`uvx capinaut-sec@0.1.0 serve --stdio`), so a new provider release can't change what runs on your machine; the pack bumps the version when the provider releases. Entries an earlier pack wrote (which ran the provider from git) are still recognised, so `capinaut install` updates them.
 
 **Permissions.** `capinaut init` pre-approves the `mcp__sec` and `mcp__ceewire` tools in a research folder's `.claude/settings.json`, because Data Provider tools are read-only by protocol. The rules match by connection name, so they assume `sec` and `ceewire` are the pack's connections; if you have an unrelated MCP server named `sec`, rename it or remove those rules.
 

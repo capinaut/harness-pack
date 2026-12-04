@@ -78,21 +78,24 @@ export function claudeEntry(conn: ProviderConnection) {
   return { type: 'stdio', command: conn.command, args: conn.args, env: Object.fromEntries(conn.envVars.map((v) => [v, `\${${v}}`])) };
 }
 
-/** Provider git refs the pack has shipped (no ref = the unpinned pre-release command). Add each one the pack pins. */
-export const SHIPPED_REFS = ['', 'v0.1.0'];
-
-/** A git+ source with a ref the pack shipped, minus that ref; any other ref (a user's own pin) stays and so doesn't match. */
-const withoutRef = (arg: unknown) => {
-  if (typeof arg !== 'string' || !arg.startsWith('git+')) return arg;
-  const m = /^(.*?)(?:@([^/@]+))?$/.exec(arg)!;
-  return SHIPPED_REFS.includes(m[2] ?? '') ? m[1] : arg;
+/**
+ * Args earlier pack versions wrote for a local connection. An entry with one of these (or the current args) is the
+ * pack's own, so install updates it and uninstall removes it; any other args, such as a user's own pin, are left alone.
+ * When a connection's args change, add the old ones here.
+ */
+export const EARLIER_ARGS: Record<string, string[][]> = {
+  sec: [
+    ['--from', 'git+https://github.com/capinaut/provider-sec', 'capinaut-sec', 'serve', '--stdio'],
+    ['--from', 'git+https://github.com/capinaut/provider-sec@v0.1.0', 'capinaut-sec', 'serve', '--stdio'],
+  ],
 };
 
 /** Is an existing entry the one we wrote, from this or an earlier pack version (so install may update it and uninstall may remove it)? */
 function isOurs(current: any, conn: ProviderConnection): boolean {
   if (conn.kind === 'remote') return current.url === conn.url;
-  const args = Array.isArray(current.args) ? current.args : [];
-  return current.command === conn.command && JSON.stringify(args.map(withoutRef)) === JSON.stringify(conn.args.map(withoutRef));
+  if (current.command !== conn.command || !Array.isArray(current.args)) return false;
+  const args = JSON.stringify(current.args);
+  return [conn.args, ...(EARLIER_ARGS[conn.name] ?? [])].some((a) => JSON.stringify(a) === args);
 }
 
 function describeEntry(current: any): string {
