@@ -4,7 +4,7 @@
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119. Domain terms (Dossier, Thesis, Mandate, Method, Playbook, Pillar, Catalyst, Kill criterion, Decision, Event, Field Note, Update Proposal) are used as in the Capinaut glossary.
 
-A conforming folder can be checked with `npx capinaut check <folder>`. The checker implements the grammar below; where the two disagree, this document wins and the checker has a bug.
+A conforming folder can be checked with `capinaut check <folder>` (the [Harness Pack installer](README.md)). The checker implements the grammar below; where the two disagree, this document wins and the checker has a bug.
 
 ---
 

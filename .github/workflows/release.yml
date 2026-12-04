@@ -1,0 +1,54 @@
+name: Release
+
+# Builds the installer tarball (`npm pack`) and attaches it to a GitHub release.
+# The installer is not on the npm registry; users install it from the release:
+#   npm install -g https://github.com/capinaut/harness-pack/releases/download/vX.Y.Z/capinaut-X.Y.Z.tgz
+# Runs on a pushed version tag, or by hand for a tag that already exists.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, e.g. v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Tag matches the installer version
+        run: |
+          version=$(node -p "require('./installer/package.json').version")
+          [ "$TAG" = "v$version" ] || { echo "tag $TAG does not match installer version $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: node scripts/validate.ts
+      - run: npm test
+        working-directory: installer
+      - name: Pack the installer
+        run: cd installer && npm pack --pack-destination "$RUNNER_TEMP"
+      - name: The packed installer runs when installed globally
+        run: |
+          npm install -g --prefix "$RUNNER_TEMP/prefix" "$RUNNER_TEMP/capinaut-$VERSION.tgz"
+          "$RUNNER_TEMP/prefix/bin/capinaut" --version
+      - name: Create the release, or replace its tarball
+        run: |
+          asset="$RUNNER_TEMP/capinaut-$VERSION.tgz"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$asset" --clobber
+          else
+            gh release create "$TAG" "$asset" --verify-tag --title "Capinaut Harness Pack $TAG" --generate-notes
+          fi

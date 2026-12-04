@@ -153,7 +153,7 @@ export async function install(opts: TargetOptions & { force?: boolean; prompt?: 
     }
   }
   for (const m of [...messages, ...harness.notes(target, conns)]) io.log(`  - ${m}`);
-  io.log('Next: create a research folder with  npx capinaut init <folder>  and start the harness there.');
+  io.log('Next: create a research folder with  capinaut init <folder>  and start the harness there.');
 }
 
 export async function uninstall(opts: TargetOptions & { all?: boolean; providers?: string }, io: Io = defaultIo()): Promise<void> {

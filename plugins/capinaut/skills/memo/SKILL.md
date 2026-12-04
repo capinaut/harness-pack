@@ -29,5 +29,5 @@ Follow the research folder's standing instructions (`AGENTS.md`). In short: ever
    Take text from the signed Thesis and the notes. You may shorten, never change meaning or figures. Text that is not in the Thesis or notes (bridging sentences) carries no figures.
 4. **Footnotes.** Copy each footnote definition in full, never edited. When two source files use the same label, prefix the label with the file's position in `based_on` (`s3` from the second file becomes `n2-s3`) and update its markers. `calc=` references stay as they are (they are relative to the Dossier folder). Every marker must have exactly one definition and no definition may be unused.
 5. **Front matter**: `kind: memo`, `company`, `thesis_version`, `exported_at`, `written_by: agent`.
-6. **Check** that every figure in the memo appears, with the same value, in the Thesis, a note or a calc file. If `npx capinaut check` is available, run it on the Dossier.
+6. **Check** that every figure in the memo appears, with the same value, in the Thesis, a note or a calc file. If the `capinaut` command is installed, run `capinaut check` on the Dossier.
 7. **Reply** with the path, the length, and anything left out. A PDF can be made from the Markdown with any converter (for example `pandoc memo.md -o memo.pdf`); footnotes survive.
