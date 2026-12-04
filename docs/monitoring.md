@@ -34,7 +34,7 @@ That creates a task like this:
 | `freshSession` | `true` (each run starts clean, reading state from `events.md`) |
 | project | the research folder |
 
-Use `{ "type": "interval", "everyMs": 3600000 }` for hourly checks. The run uses your own harness subscription, on your own machine. The machine has to be on, and `CEEWIRE_API_KEY` (and `CAPINAUT_EDGAR_IDENTITY`, for US companies) has to be set in the environment T3 Code starts the harness with.
+Use `{ "type": "interval", "everyMs": 3600000 }` for hourly checks. The run uses your own harness subscription, on your own machine. The machine has to be on, and `CEEWIRE_API_KEY` (and `CAPINAUT_SEC_IDENTITY`, for US companies) has to be set in the environment T3 Code starts the harness with.
 
 ## Scheduled with the harness's own tools
 

@@ -13,7 +13,7 @@
     {
       "name": "capinaut",
       "source": "./plugins/capinaut",
-      "description": "Fundamental research flow for Claude Code: deep-dive, thesis, monitor, decision, comps and memo skills with mandatory citations, plus the CEEWire and Capinaut EDGAR (SEC) Data Provider connections.",
+      "description": "Fundamental research flow for Claude Code: deep-dive, thesis, monitor, decision, comps and memo skills with mandatory citations, plus the CEEWire and Capinaut SEC Data Provider connections.",
       "version": "0.1.0",
       "category": "productivity",
       "tags": ["finance", "research", "equities", "mcp", "capinaut"]

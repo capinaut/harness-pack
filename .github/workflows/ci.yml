@@ -28,4 +28,4 @@ jobs:
           npx capinaut install --harness codex --dir research --no-prompt
           test -f research/.agents/skills/deep-dive/SKILL.md
           grep -q 'bearer_token_env_var = "CEEWIRE_API_KEY"' research/.codex/config.toml
-          grep -q 'env_vars = \["CAPINAUT_EDGAR_IDENTITY"\]' research/.codex/config.toml
+          grep -q 'env_vars = \["CAPINAUT_SEC_IDENTITY"\]' research/.codex/config.toml

@@ -10,9 +10,9 @@
     "sec": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/capinaut/provider-edgar", "capinaut-edgar", "serve", "--stdio"],
+      "args": ["--from", "git+https://github.com/capinaut/provider-sec", "capinaut-sec", "serve", "--stdio"],
       "env": {
-        "CAPINAUT_EDGAR_IDENTITY": "${CAPINAUT_EDGAR_IDENTITY}"
+        "CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"
       }
     }
   }

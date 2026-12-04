@@ -12,7 +12,7 @@ Writes `dossiers/<ID>/notes/<date>-comps.md` and `dossiers/<ID>/calcs/<date>-com
 
 Follow the research folder's standing instructions (`AGENTS.md`). In short: cite every figure with a full source block footnote and every computed figure with its calc row; never convert, annualise or restate silently, and convert currencies only with `get_fx`; Data Provider tools first, web only for gaps and labelled.
 
-Data Provider tools are named by protocol name (`resolve`, `get_facts`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut EDGAR: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin.
+Data Provider tools are named by protocol name (`resolve`, `get_facts`, …); your harness may prefix them with the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), as `mcp__ceewire__…` / `mcp__sec__…`, or `mcp__plugin_capinaut_ceewire__…` / `mcp__plugin_capinaut_sec__…` from the Capinaut plugin.
 
 ## Steps
 

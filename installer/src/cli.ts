@@ -24,8 +24,8 @@ Usage:
 
 install      Copies the pack's skills into the harness's skills folder and writes the Data Provider
              connections into its config: ceewire (CEEWire, CEE & Turkey; remote, with your key) and
-             sec (Capinaut EDGAR, US SEC filings; runs locally with uvx, needs your SEC identity).
-             Configs reference CEEWIRE_API_KEY and CAPINAUT_EDGAR_IDENTITY by name; their values are
+             sec (Capinaut SEC, US SEC filings; runs locally with uvx, needs your SEC identity).
+             Configs reference CEEWIRE_API_KEY and CAPINAUT_SEC_IDENTITY by name; their values are
              never written into a config or a project.
 uninstall    Removes the pack's skills and the connections (--all: also skills added with add-skills).
 add-skills   Copies every SKILL.md skill found in a git repository or folder ("skills from anywhere").

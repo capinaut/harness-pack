@@ -40,7 +40,7 @@ export const ENV_VARS: Record<string, EnvVarSpec> = {
     secret: true,
     check: (v) => (/[\s'"\\$`]/.test(v) ? 'That key contains spaces or quotes; set the environment variable yourself instead.' : undefined),
   },
-  CAPINAUT_EDGAR_IDENTITY: {
+  CAPINAUT_SEC_IDENTITY: {
     what: 'SEC identity',
     placeholder: '"Your Name you@example.com"',
     help: 'SEC requires every automated client to send a name and contact email as its User-Agent; it goes only to sec.gov.',

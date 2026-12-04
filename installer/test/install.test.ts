@@ -16,8 +16,8 @@ const PLUGIN_MCP = JSON.parse(readFileSync(join(repo, 'plugins', 'capinaut', '.m
 const SEC_TOML =
   '[mcp_servers.sec]\n' +
   'command = "uvx"\n' +
-  'args = ["--from", "git+https://github.com/capinaut/provider-edgar", "capinaut-edgar", "serve", "--stdio"]\n' +
-  'env_vars = ["CAPINAUT_EDGAR_IDENTITY"]\n' +
+  'args = ["--from", "git+https://github.com/capinaut/provider-sec", "capinaut-sec", "serve", "--stdio"]\n' +
+  'env_vars = ["CAPINAUT_SEC_IDENTITY"]\n' +
   'startup_timeout_sec = 60\n';
 const CEEWIRE_TOML = '[mcp_servers.ceewire]\nurl = "https://mcp.ceewire.com/mcp"\nbearer_token_env_var = "CEEWIRE_API_KEY"\n';
 
@@ -52,11 +52,11 @@ test('the shipped .mcp.json parses into a remote ceewire and a local sec connect
       kind: 'local',
       name: 'sec',
       command: 'uvx',
-      args: ['--from', 'git+https://github.com/capinaut/provider-edgar', 'capinaut-edgar', 'serve', '--stdio'],
-      envVars: ['CAPINAUT_EDGAR_IDENTITY'],
+      args: ['--from', 'git+https://github.com/capinaut/provider-sec', 'capinaut-sec', 'serve', '--stdio'],
+      envVars: ['CAPINAUT_SEC_IDENTITY'],
     },
   ]);
-  assert.throws(() => parseConnection('x', { type: 'stdio', command: 'uvx', env: { CAPINAUT_EDGAR_IDENTITY: 'Jane x@example.com' } }), /never a value/);
+  assert.throws(() => parseConnection('x', { type: 'stdio', command: 'uvx', env: { CAPINAUT_SEC_IDENTITY: 'Jane x@example.com' } }), /never a value/);
   assert.throws(() => parseConnection('x', { type: 'http', url: URL, headers: { Authorization: 'Bearer sk-123' } }), /Bearer/);
 });
 
@@ -73,7 +73,7 @@ test('claude, user scope: skills in ~/.claude/skills, both servers in ~/.claude.
   // The same entries as the plugin's .mcp.json: one source of truth.
   assert.deepEqual(config.mcpServers.ceewire, PLUGIN_MCP.ceewire);
   assert.deepEqual(config.mcpServers.sec, PLUGIN_MCP.sec);
-  assert.deepEqual(config.mcpServers.sec.env, { CAPINAUT_EDGAR_IDENTITY: '${CAPINAUT_EDGAR_IDENTITY}' });
+  assert.deepEqual(config.mcpServers.sec.env, { CAPINAUT_SEC_IDENTITY: '${CAPINAUT_SEC_IDENTITY}' });
   assertNoValues(home);
 });
 
@@ -118,7 +118,7 @@ test('codex, project scope: .agents/skills and both servers in .codex/config.tom
   assert.deepEqual(skillNames(join(dir, '.agents', 'skills')), PACK_SKILLS);
   const toml = readFileSync(join(dir, '.codex', 'config.toml'), 'utf8');
   assert.match(toml, /bearer_token_env_var = "CEEWIRE_API_KEY"/);
-  assert.match(toml, /env_vars = \["CAPINAUT_EDGAR_IDENTITY"\]/);
+  assert.match(toml, /env_vars = \["CAPINAUT_SEC_IDENTITY"\]/);
   assertNoValues(dir);
 });
 
@@ -130,7 +130,7 @@ for (const harness of ['claude', 'codex'] as const) {
     const first = readTree(dir);
     const config = Object.entries(first).find(([p]) => p === '.mcp.json' || p === '.codex/config.toml')![1];
     assert.match(config, /ceewire/);
-    assert.match(config, /capinaut-edgar/);
+    assert.match(config, /capinaut-sec/);
     await install({ harness, dir }, captureIo(FULL_ENV));
     assert.deepEqual(readTree(dir), first, 'second install changes nothing');
 
@@ -187,7 +187,7 @@ test('identity not set and no prompt: install says how to set it and writes no v
   const dir = tempDir(t);
   const io = captureIo({ CEEWIRE_API_KEY: SECRET });
   await install({ harness: 'codex', dir, prompt: false }, io);
-  assert.ok(io.lines.some((l) => /CAPINAUT_EDGAR_IDENTITY \(SEC identity.*\) is not set\. .*export CAPINAUT_EDGAR_IDENTITY=/.test(l)), io.lines.join('\n'));
+  assert.ok(io.lines.some((l) => /CAPINAUT_SEC_IDENTITY \(SEC identity.*\) is not set\. .*export CAPINAUT_SEC_IDENTITY=/.test(l)), io.lines.join('\n'));
   assert.ok(!io.lines.some((l) => /CEEWIRE_API_KEY.*not set/.test(l)));
   assertNoValues(dir);
 });
@@ -198,15 +198,15 @@ test('codex: refuses to write when config.toml already defines a server outside 
   writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.ceewire]\nurl = "https://elsewhere/mcp"\n');
   await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.ceewire\]/);
 
-  writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.sec]\ncommand = "capinaut-edgar"\n');
-  await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.sec\].*env_vars = \["CAPINAUT_EDGAR_IDENTITY"\]/);
+  writeFileSync(join(dir, '.codex', 'config.toml'), '[mcp_servers.sec]\ncommand = "capinaut-sec"\n');
+  await assert.rejects(install({ harness: 'codex', dir }, captureIo()), /already defines \[mcp_servers\.sec\].*env_vars = \["CAPINAUT_SEC_IDENTITY"\]/);
   await install({ harness: 'codex', dir, providers: 'ceewire' }, captureIo());
-  assert.match(readFileSync(join(dir, '.codex', 'config.toml'), 'utf8'), /^\[mcp_servers\.sec\]\ncommand = "capinaut-edgar"\n\n# >>> capinaut ceewire/);
+  assert.match(readFileSync(join(dir, '.codex', 'config.toml'), 'utf8'), /^\[mcp_servers\.sec\]\ncommand = "capinaut-sec"\n\n# >>> capinaut ceewire/);
 });
 
 test('claude: uninstall leaves a "sec" entry that points elsewhere', async (t) => {
   const dir = tempDir(t);
-  const mine = { type: 'stdio', command: 'capinaut-edgar', args: ['serve', '--stdio'] };
+  const mine = { type: 'stdio', command: 'capinaut-sec', args: ['serve', '--stdio'] };
   writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { sec: mine } }));
   await uninstall({ harness: 'claude', dir }, captureIo());
   assert.deepEqual(JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8')).mcpServers.sec, mine);
@@ -234,7 +234,7 @@ test('skills the user already has are not overwritten without --force', async (t
 function answering(asked: { question: string; hidden?: boolean }[]) {
   return async (question: string, opts?: { hidden?: boolean }) => {
     asked.push({ question, hidden: opts?.hidden });
-    return question.includes('CAPINAUT_EDGAR_IDENTITY') ? IDENTITY : SECRET;
+    return question.includes('CAPINAUT_SEC_IDENTITY') ? IDENTITY : SECRET;
   };
 }
 
@@ -250,17 +250,17 @@ test('no plaintext values: a typed key and identity go only to the private env f
 
   assert.equal(asked.length, 2, 'asked once per variable; the second install finds them saved');
   assert.equal(asked.find((a) => a.question.includes('CEEWIRE_API_KEY'))!.hidden, true, 'the key is read without echo');
-  assert.equal(asked.find((a) => a.question.includes('CAPINAUT_EDGAR_IDENTITY'))!.hidden, false);
+  assert.equal(asked.find((a) => a.question.includes('CAPINAUT_SEC_IDENTITY'))!.hidden, false);
 
   const envFile = join(home, '.config', 'capinaut', 'env');
   assert.equal(statSync(envFile).mode & 0o777, 0o600);
   const saved = readFileSync(envFile, 'utf8');
   assert.match(saved, new RegExp(`^export CEEWIRE_API_KEY='${SECRET}'$`, 'm'));
-  assert.match(saved, new RegExp(`^export CAPINAUT_EDGAR_IDENTITY='${IDENTITY}'$`, 'm'));
+  assert.match(saved, new RegExp(`^export CAPINAUT_SEC_IDENTITY='${IDENTITY}'$`, 'm'));
   assert.deepEqual(filesContaining(root, SECRET), ['home/.config/capinaut/env']);
   assert.deepEqual(filesContaining(root, IDENTITY), ['home/.config/capinaut/env']);
   assertNoValues(project);
-  assert.ok(io.lines.some((l) => /CAPINAUT_EDGAR_IDENTITY is stored in/.test(l)));
+  assert.ok(io.lines.some((l) => /CAPINAUT_SEC_IDENTITY is stored in/.test(l)));
 });
 
 test('env file: saving one variable keeps the other, and an invalid identity is refused', async (t) => {
@@ -269,7 +269,7 @@ test('env file: saving one variable keeps the other, and an invalid identity is 
   await install({ harness: 'claude', home, providers: 'ceewire' }, captureIo({}, async () => SECRET));
   await install({ harness: 'claude', home, providers: 'sec' }, captureIo({}, async () => IDENTITY));
   const lines = readFileSync(envFile, 'utf8').trim().split('\n');
-  assert.deepEqual(lines.slice(1), [`export CEEWIRE_API_KEY='${SECRET}'`, `export CAPINAUT_EDGAR_IDENTITY='${IDENTITY}'`]);
+  assert.deepEqual(lines.slice(1), [`export CEEWIRE_API_KEY='${SECRET}'`, `export CAPINAUT_SEC_IDENTITY='${IDENTITY}'`]);
   assert.match(lines[0], /^# Capinaut Data Provider settings/);
 
   const other = tempDir(t);

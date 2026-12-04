@@ -16,36 +16,36 @@ Central and Eastern Europe and Turkey. Remote, with your API key. Connection nam
 
 The key is only ever referenced through `CEEWIRE_API_KEY`. Claude Code expands `${CEEWIRE_API_KEY}` when it connects, and Codex reads the variable named in `bearer_token_env_var`. If you paste the key into `capinaut install`, it goes to `~/.config/capinaut/env` (mode 600), which your shell profile sources. It never goes into a harness config or a project folder.
 
-## Capinaut EDGAR (shipped)
+## Capinaut SEC (shipped)
 
-US companies, from SEC EDGAR filings and XBRL facts. The reference provider [`capinaut/provider-edgar`](https://github.com/capinaut/provider-edgar) runs **locally** on your machine (`capinaut-edgar serve --stdio`, started by the harness), needs no API key and talks only to sec.gov. Its tools carry `provider=capinaut-edgar` in their source blocks.
+US companies, from SEC EDGAR filings and XBRL facts. The reference provider [`capinaut/provider-sec`](https://github.com/capinaut/provider-sec) runs **locally** on your machine (`capinaut-sec serve --stdio`, started by the harness), needs no API key and talks only to sec.gov. Its tools carry `provider=capinaut-sec` in their source blocks.
 
 The connection is named `sec`, so its tools appear as `mcp__sec__<tool>` (installer) or `mcp__plugin_capinaut_sec__<tool>` (plugin) in Claude Code, and as `sec` tools in Codex.
 
 | Harness | Where | Config |
 |---|---|---|
-| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["--from", "git+https://github.com/capinaut/provider-edgar", "capinaut-edgar", "serve", "--stdio"], "env": {"CAPINAUT_EDGAR_IDENTITY": "${CAPINAUT_EDGAR_IDENTITY}"}}` |
+| Claude Code plugin | `plugins/capinaut/.mcp.json` | `{"type": "stdio", "command": "uvx", "args": ["--from", "git+https://github.com/capinaut/provider-sec", "capinaut-sec", "serve", "--stdio"], "env": {"CAPINAUT_SEC_IDENTITY": "${CAPINAUT_SEC_IDENTITY}"}}` |
 | Claude Code (installer) | `~/.claude.json` or `<project>/.mcp.json` | same entry under `mcpServers.sec` |
-| Codex (installer) | `$CODEX_HOME/config.toml` or `<project>/.codex/config.toml` | `[mcp_servers.sec]` with `command = "uvx"`, the same `args`, `env_vars = ["CAPINAUT_EDGAR_IDENTITY"]` and `startup_timeout_sec = 60` |
+| Codex (installer) | `$CODEX_HOME/config.toml` or `<project>/.codex/config.toml` | `[mcp_servers.sec]` with `command = "uvx"`, the same `args`, `env_vars = ["CAPINAUT_SEC_IDENTITY"]` and `startup_timeout_sec = 60` |
 
 **Requirements.** [uv](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH` (the harness runs `uvx`, which fetches and caches the server and Python 3.11+ on first start). `capinaut install` warns when `uvx` is missing.
 
 **Your SEC identity.** SEC [requires every automated client](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) to send a name and contact email as its User-Agent, and blocks clients that don't. Set it to **your own** name and email in the shell you start the harness from:
 
 ```sh
-export CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com"
-export CAPINAUT_EDGAR_MAX_RPS=8      # optional: requests per second to sec.gov, 1–10 (default 8)
+export CAPINAUT_SEC_IDENTITY="Your Name you@example.com"
+export CAPINAUT_SEC_MAX_RPS=8      # optional: requests per second to sec.gov, 1–10 (default 8)
 ```
 
-The configs only reference the variable. Claude Code expands `${CAPINAUT_EDGAR_IDENTITY}` in `env` when it starts the server, and Codex forwards the variable through `env_vars` (Codex passes stdio servers only a default set of variables plus those listed). The value is never written into a harness config or a project. If you type it into `capinaut install`, it goes to `~/.config/capinaut/env` (mode 600) next to the key.
+The configs only reference the variable. Claude Code expands `${CAPINAUT_SEC_IDENTITY}` in `env` when it starts the server, and Codex forwards the variable through `env_vars` (Codex passes stdio servers only a default set of variables plus those listed). The value is never written into a harness config or a project. If you type it into `capinaut install`, it goes to `~/.config/capinaut/env` (mode 600) next to the key.
 
-If the variable is unset, Claude Code still loads the config, shows `Missing environment variables: CAPINAUT_EDGAR_IDENTITY` in `claude mcp list`, and passes the literal text `${CAPINAUT_EDGAR_IDENTITY}`. The server then refuses to start with a message explaining the identity, and the connection shows as failed. In Codex, the server gets no identity and refuses to start the same way.
+If the variable is unset, Claude Code still loads the config, shows `Missing environment variables: CAPINAUT_SEC_IDENTITY` in `claude mcp list`, and passes the literal text `${CAPINAUT_SEC_IDENTITY}`. The server then refuses to start with a message explaining the identity, and the connection shows as failed. In Codex, the server gets no identity and refuses to start the same way.
 
-`CAPINAUT_EDGAR_MAX_RPS` reaches the server in Claude Code, which starts stdio servers with your environment. The Codex block forwards only the identity; the default rate is fine for interactive research.
+`CAPINAUT_SEC_MAX_RPS` reaches the server in Claude Code, which starts stdio servers with your environment. The Codex block forwards only the identity; the default rate is fine for interactive research.
 
-**Command until PyPI.** The package isn't on PyPI yet, so the configs run it from git: `uvx --from git+https://github.com/capinaut/provider-edgar capinaut-edgar serve --stdio`. This works once the provider's first release is merged to its `main` branch. When it is published, the command becomes `uvx capinaut-edgar serve --stdio` and the pack will switch to it; the connection name `sec` stays the same.
+**Command until PyPI.** The package isn't on PyPI yet, so the configs run it from git: `uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec serve --stdio`. This works once the provider's first release is merged to its `main` branch. When it is published, the command becomes `uvx capinaut-sec serve --stdio` and the pack will switch to it; the connection name `sec` stays the same.
 
-**Name.** SEC states that "EDGAR" is its registered trademark and may not be used in the trade name of an EDGAR-related business without a licence. The product name "Capinaut EDGAR" may therefore change (for example to "Capinaut SEC"). That's why the connection is named `sec` rather than after the product: a rename won't change your configs, tool names or permission rules.
+**Name.** SEC states that "EDGAR" is its registered trademark and may not be used in the trade name of an EDGAR-related business without a licence, so the provider is called Capinaut SEC. It is independent of the SEC. The connection is named `sec` rather than after the product, so any future rename won't change your configs, tool names or permission rules.
 
 ## Other providers
 

@@ -6,7 +6,7 @@ The Harness Pack is what installs into a **stock harness**:
 
 1. **Data Provider connections**, via the open [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.x ([docs/providers.md](docs/providers.md)):
    - `ceewire`: CEEWire, Central and Eastern Europe and Turkey. Remote, with your key (`CEEWIRE_API_KEY`).
-   - `sec`: Capinaut EDGAR, US companies from SEC filings. Free and local: the harness runs it with [uv](https://docs.astral.sh/uv/)'s `uvx`, and it needs your SEC identity (`CAPINAUT_EDGAR_IDENTITY`, your name and email).
+   - `sec`: Capinaut SEC, US companies from SEC filings. Free and local: the harness runs it with [uv](https://docs.astral.sh/uv/)'s `uvx`, and it needs your SEC identity (`CAPINAUT_SEC_IDENTITY`, your name and email).
 2. **Skills that follow the research flow**, in the open `SKILL.md` standard:
 
    | Skill | What it does | Writes |
@@ -35,7 +35,7 @@ Then, in a terminal:
 
 ```sh
 export CEEWIRE_API_KEY=...        # add to your shell profile; Claude Code expands ${CEEWIRE_API_KEY}
-export CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com"   # SEC's User-Agent rule; needs uv installed
+export CAPINAUT_SEC_IDENTITY="Your Name you@example.com"   # SEC's User-Agent rule; needs uv installed
 npx capinaut init ~/research      # research folder: AGENTS.md/CLAUDE.md, Methods, Mandates, permission rules
 cd ~/research && claude
 ```
@@ -51,7 +51,7 @@ Without the marketplace: `npx capinaut install --harness claude` copies the skil
 ```sh
 npx capinaut install --harness codex   # skills → ~/.agents/skills, connections → ~/.codex/config.toml
 export CEEWIRE_API_KEY=...             # Codex reads it via bearer_token_env_var
-export CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com"   # forwarded to the sec server via env_vars
+export CAPINAUT_SEC_IDENTITY="Your Name you@example.com"   # forwarded to the sec server via env_vars
 npx capinaut init ~/research
 cd ~/research && codex
 ```
@@ -70,7 +70,7 @@ capinaut init       <folder> [--force]
 capinaut check      <folder|file>
 ```
 
-- **The key and the SEC identity are never written into a config or a project.** Configs reference `CEEWIRE_API_KEY` (`${CEEWIRE_API_KEY}` in Claude Code, `bearer_token_env_var` in Codex) and `CAPINAUT_EDGAR_IDENTITY` (`${CAPINAUT_EDGAR_IDENTITY}` in Claude Code, `env_vars` in Codex). If a variable isn't set, `install` offers to store the value you type in `~/.config/capinaut/env` (mode 600) for your shell profile to source. It refuses to put that file inside the project folder.
+- **The key and the SEC identity are never written into a config or a project.** Configs reference `CEEWIRE_API_KEY` (`${CEEWIRE_API_KEY}` in Claude Code, `bearer_token_env_var` in Codex) and `CAPINAUT_SEC_IDENTITY` (`${CAPINAUT_SEC_IDENTITY}` in Claude Code, `env_vars` in Codex). If a variable isn't set, `install` offers to store the value you type in `~/.config/capinaut/env` (mode 600) for your shell profile to source. It refuses to put that file inside the project folder.
 - **One source for the connections.** The installer reads `plugins/capinaut/.mcp.json`, so the plugin and the installer write the same servers. `--providers` picks which (default: all). `install` warns when `uvx` isn't on your `PATH`.
 - **Skills from anywhere.** `add-skills` copies every `SKILL.md` skill it finds in a git repository or folder, for example Anthropic's skills or your own: `npx capinaut add-skills anthropics/skills --only xlsx`. It records what it installed in `.capinaut-skills.json` in the skills folder. It never overwrites a skill folder it didn't install (unless you pass `--force`), and `uninstall` removes only the pack's skills unless you pass `--all`.
 - **Idempotent.** Re-running `install` changes nothing. Each Codex connection is a marked block in `config.toml`, and the rest of your config is left byte-for-byte.

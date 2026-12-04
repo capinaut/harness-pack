@@ -16,7 +16,7 @@ Follow the research folder's standing instructions (`AGENTS.md`; `CLAUDE.md` imp
 - Data Provider tools first; web only for gaps, labelled `provider=web`.
 - You write notes, calcs and proposals. You never write `thesis.md`, `decisions/`, `methods/`, `mandates/` or the top-level `notes/`.
 
-Data Provider tools are named here by their protocol names (`resolve`, `get_facts`, …). Your harness shows them prefixed by the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut EDGAR: US companies), for example `mcp__ceewire__get_facts` or `mcp__sec__get_facts`, or `mcp__plugin_capinaut_ceewire__get_facts` / `mcp__plugin_capinaut_sec__get_facts` when the connection comes from the Capinaut plugin.
+Data Provider tools are named here by their protocol names (`resolve`, `get_facts`, …). Your harness shows them prefixed by the connection name: `ceewire` (CEEWire: Central and Eastern Europe and Turkey) or `sec` (Capinaut SEC: US companies), for example `mcp__ceewire__get_facts` or `mcp__sec__get_facts`, or `mcp__plugin_capinaut_ceewire__get_facts` / `mcp__plugin_capinaut_sec__get_facts` when the connection comes from the Capinaut plugin.
 
 If the folder has no `capinaut.yaml`, `AGENTS.md` or `methods/`, tell the user to run `npx capinaut init .` first (or to point you at the research folder), and stop.
 
