@@ -22,7 +22,7 @@ The Harness Pack is what installs into a **stock harness**:
 4. **Standing instructions** ([instructions/AGENTS.md](instructions/AGENTS.md)): cite every figure with its source, the agent proposes and the analyst signs, never silently convert or restate a number, Data Providers before the web, research cutoff, currency conventions, contradictions, calculation trail.
 5. **The research folder format v0 and citation syntax v0** ([FORMAT.md](FORMAT.md)), plus a checker.
 
-It is part of [Capinaut](https://github.com/capinaut), the open-source Analyst Workspace. The workspace adopts the same research folder format, so a folder you build with the pack opens there unchanged.
+It is part of [Capinaut](https://capinaut.com) ([GitHub](https://github.com/capinaut)), the open-source Analyst Workspace. The workspace adopts the same research folder format, so a folder you build with the pack opens there unchanged.
 
 ## Quick start: Claude Code
 
