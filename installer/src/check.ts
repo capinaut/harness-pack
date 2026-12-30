@@ -260,6 +260,8 @@ const REQUIRED: Record<string, string[]> = {
   'update-proposal': ['company', 'status', 'against', 'event', 'affects', 'changes'],
   'decision-proposal': ['company', 'action', 'thesis', 'thesis_version', 'status'],
   decision: ['company', 'action', 'thesis', 'thesis_version', 'status', 'signed_by', 'signed_at'],
+  'thesis-draft': ['company', 'mandate', 'status'],
+  'decision-draft': ['company', 'status'],
   'field-note': ['company', 'date', 'type'],
   'events-log': ['company', 'positions'],
   memo: ['company', 'thesis_version', 'exported_at'],
@@ -275,6 +277,8 @@ const STATUS: Record<string, string[]> = {
   'update-proposal': ['proposed', 'accepted', 'dismissed'],
   'decision-proposal': ['proposed', 'accepted', 'dismissed'],
   decision: ['signed'],
+  'thesis-draft': ['draft'],
+  'decision-draft': ['draft'],
   note: ['draft', 'reviewed'],
 };
 /** Folder (inside a Dossier) → kinds allowed there. */
@@ -286,6 +290,7 @@ const FOLDER_KINDS: Record<string, string[]> = {
   'field-notes': ['field-note'],
   memos: ['memo'],
   history: ['thesis'],
+  drafts: ['thesis-draft', 'decision-draft'],
 };
 
 // --- Checking ---------------------------------------------------------------------
@@ -314,7 +319,9 @@ export function checkFile(file: string, root: string): Finding[] {
   if (!fm && expectFrontMatter && text.startsWith('---')) add(1, 'error', 'front matter has no closing ---');
   else if (!fm && expectFrontMatter) add(1, 'error', 'missing YAML front matter with "kind"');
   if (fm && kind) {
-    for (const key of REQUIRED[kind] ?? []) if (!fm.keys.has(key)) add(1, 'error', `${kind}: missing "${key}"`);
+    // A `watch` Decision may be logged before any Thesis is signed (FORMAT §3.5).
+    const optional = fm.keys.get('action') === 'watch' ? ['thesis_version'] : [];
+    for (const key of REQUIRED[kind] ?? []) if (!fm.keys.has(key) && !optional.includes(key)) add(1, 'error', `${kind}: missing "${key}"`);
     const status = fm.keys.get('status');
     if (STATUS[kind] && status && !STATUS[kind].includes(status)) add(1, 'error', `${kind}: status must be ${STATUS[kind].join(' | ')} (got "${status}")`);
     if ((kind === 'thesis' || kind === 'thesis-proposal') && fm.keys.get('verdict') && !VERDICTS.includes(fm.keys.get('verdict')!)) {

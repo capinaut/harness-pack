@@ -25,6 +25,7 @@ const AGENT_WRITES = [
 const ANALYST_ONLY = [
   '/dossiers/*/thesis*.md',
   '/dossiers/*/history/**',
+  '/dossiers/*/drafts/**',
   '/dossiers/*/decisions/**',
   '/dossiers/*/field-notes/**',
   '/methods/**',

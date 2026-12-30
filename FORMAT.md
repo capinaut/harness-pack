@@ -37,6 +37,7 @@ All files are UTF-8 Markdown with optional YAML front matter. Front matter MUST 
 format: capinaut-research-folder/0   # required, exact string
 home_currency: EUR                   # the analyst's reporting currency (conversions only on request)
 research_cutoff: null                # optional ISO date; when set, the agent treats it as "today"
+analyst: A. Analyst                  # optional name or handle, written to signed_by on signing
 ```
 
 Unknown keys MUST be preserved by tools.
@@ -48,6 +49,7 @@ dossiers/<DOSSIER-ID>/
 ├── dossier.md                 identity and coverage (§2.1)
 ├── thesis.md                  the signed, live Thesis (§3). Analyst only.
 ├── history/thesis-v<N>.md     earlier signed versions. Analyst only.
+├── drafts/                    the analyst's unsigned drafts (§3.7). Analyst only.
 ├── notes/                     evidence notes, one per Playbook run or topic (§2.2)
 ├── calcs/                     calculation trail, one file per note (§4.4)
 ├── proposals/                 everything the agent proposes (§3.2–§3.4)
@@ -61,7 +63,7 @@ dossiers/<DOSSIER-ID>/
 
 A folder that is not needed yet MAY be absent. Tools MUST create it when they first write into it.
 
-File names inside `notes/`, `calcs/`, `proposals/`, `decisions/`, `field-notes/` and `memos/` are `<YYYY-MM-DD>-<slug>.md`, where the date is the research cutoff (or today) of the run that wrote the file and `<slug>` is lower-case ASCII letters, digits and hyphens. A note and its calc file share the same file name.
+File names inside `notes/`, `calcs/`, `proposals/`, `decisions/`, `field-notes/` and `memos/` are `<YYYY-MM-DD>-<slug>.md`, where the date is the research cutoff (or today) of the run that wrote the file and `<slug>` is lower-case ASCII letters, digits and hyphens. A note and its calc file share the same file name. In `decisions/` the date is the day the analyst decided (§3.5).
 
 ### 2.1 `dossier.md`
 
@@ -84,7 +86,7 @@ mandates:
 ---
 ```
 
-Free prose MAY follow. The agent MAY create `dossier.md` and fill identifiers from `resolve`/`get_issuer`; the analyst owns `coverage` and `mandates`.
+Free prose MAY follow. The agent MAY create `dossier.md` and fill identifiers from `resolve`/`get_issuer`; the analyst owns `coverage` and `mandates`. The first entry of `mandates` is the **primary** Mandate (§3.1). Starting a Thesis draft under a Mandate that isn't listed adds it at the end.
 
 ### 2.2 Evidence notes (`notes/`)
 
@@ -171,7 +173,7 @@ Any Model form: Jupyter notebooks, `.xlsx`, CSV inputs. `model/README.md` SHOULD
 
 ### 3.1 `thesis.md`: the signed Thesis
 
-`thesis.md` holds the one live Thesis of the Dossier for one Mandate: YAML front matter with the structured fields, then free prose. Only the analyst creates or edits it. A Dossier followed under several Mandates uses `thesis.md` for the primary Mandate and `thesis-<mandate-slug>.md` for the others; everything below applies to each.
+`thesis.md` holds the one live Thesis of the Dossier for one Mandate: YAML front matter with the structured fields, then free prose. Only the analyst creates or edits it. A Dossier followed under several Mandates uses `thesis.md` for the primary Mandate and `thesis-<mandate-slug>.md` for the others, where `<mandate-slug>` is the Mandate's file name without `.md`; everything below applies to each. Once a Thesis is signed its file name doesn't change, so Decisions that name it stay valid: if `mandates` is reordered later, the `mandate` field in the file says which Mandate it is for.
 
 ```yaml
 ---
@@ -201,12 +203,22 @@ kill_criteria:
   - id: x1
     condition: Adjusted CET1 after 100% of unrealised bond losses below 8.5%
     status: clear                  # clear | watch | triggered
+objection:                         # the best argument against the verdict
+  text: Deposits reprice faster than loans, so the margin that supports ROTCE is already gone
+  cites: [s4]
+questions:                         # what the agent asked, and what the analyst answered
+  - id: q1
+    question: Is a 13.8% ROTCE without one-off gains enough for this verdict?
+    answer: Yes at this price. I would want 15% to add.
+    status: answered               # answered | skipped | open
+    answered_at: 2026-11-24
 based_on:
   - notes/2026-11-21-capital-leverage-solvency.md
   - proposals/2026-11-21-thesis-proposal.md
 research_cutoff: 2026-11-21
 signed_by: analyst                 # who signed (a name or handle)
 signed_at: 2026-11-24T16:05:00Z
+citations_at_signing: { broken: 0, to_check: 0, unreachable: 0, cannot_check: 19 }
 ---
 ```
 
@@ -221,22 +233,37 @@ signed_at: 2026-11-24T16:05:00Z
 | `verdict` | yes | One of `strong-buy`, `buy`, `accumulate`, `hold`, `trim`, `sell`, `avoid` |
 | `conviction` | no | `low`, `medium` or `high` |
 | `valuation` | yes | `method` (text); `fair_value` (`low`, `high`, `currency`, `per`) or `null` with a reason in prose; `price` (`value`, `currency`, `date`, `cite`) or `null`; `cites` |
-| `pillars` | yes | List of `{id, claim, cites}`. Ids `p1`, `p2`, … never reused within the Dossier |
+| `pillars` | yes | List of `{id, claim, cites}`. Ids `p1`, `p2`, … counted per Thesis and never reused in any of its versions |
 | `catalysts` | yes | List of `{id, event, expected, cites?}`. Ids `k1`, `k2`, …; `expected` is a date, a month (`2027-04`) or text |
 | `kill_criteria` | yes | List of `{id, condition, status, cites?}`. Ids `x1`, `x2`, …; `status` is `clear`, `watch` or `triggered` |
+| `objection` | no | `{text, cites?}`: the strongest argument against the verdict that could be right today. A Kill criterion is a testable condition; this is an argument |
+| `questions` | no | List of `{id, question, answer?, status, answered_at?}`. Ids `q1`, `q2`, …; `status` is `answered`, `skipped` or `open`. Skipped and open questions are kept, and all of them carry over to the next version |
 | `based_on` | yes | Paths, relative to the Dossier folder, of the notes and proposals the Thesis rests on |
-| `research_cutoff` | no | The date the evidence runs to |
-| `signed_by`, `signed_at` | yes | Who signed and when |
+| `research_cutoff` | no | The date up to which the research looked, normally the date of the session that drafted it. It isn't the date of the newest evidence. Monitoring treats later Events as new |
+| `signed_by`, `signed_at` | yes | Who signed (`analyst` in `capinaut.yaml` when set) and when |
+| `citations_at_signing` | no | How many citations had a problem when it was signed: `broken`, `to_check`, `unreachable` (the provider didn't answer) and `cannot_check` (a dataset, web page or reported figure with no passage to compare) |
 
 Numbers in front matter are strings, so that `1,264.50` or `"0.0415"` survive YAML. `cites` lists hold footnote labels (without `[^` `]`) defined in the prose part of the same file.
 
 The prose below the front matter is the case in plain words, the main risks and what would change the verdict, with every figure cited (§4).
 
-**Signing.** The analyst signs by writing `thesis.md` (usually by copying an accepted proposal), setting `status: signed`, `version` (previous + 1), `signed_by` and `signed_at`. Before overwriting, the previous `thesis.md` is moved to `history/thesis-v<previous version>.md` unchanged. Git history MAY be used in addition, never instead.
+**Signing.** The analyst signs by writing `thesis.md` from their draft (§3.7) or straight from a proposal, setting `status: signed`, `version` (previous + 1), `signed_by` and `signed_at`. Before overwriting, the previous `thesis.md` is moved to `history/thesis-v<previous version>.md` unchanged (`history/thesis-<mandate-slug>-v<previous version>.md` for another Mandate's Thesis). Git history MAY be used in addition, never instead. The proposal it came from gets `status: accepted`, however much the analyst edited it.
 
-### 3.2 Thesis proposals (`proposals/<date>-thesis-proposal.md`)
+A tool that signs for the analyst:
+- MUST refuse when there is no `mandate`, no `verdict`, no Pillar, no Kill criterion or no `valuation` (a `null` `fair_value` with the reason in prose counts as a valuation);
+- MUST NOT refuse because of citations. It MUST show the analyst which are broken, to check or unreachable, and get an explicit confirmation before signing with them. It records the counts in `citations_at_signing`;
+- SHOULD warn when `objection` is empty, or when the signed version changed since the draft began.
 
-Same front matter as §3.1 with these differences: `kind: thesis-proposal`; `status: proposed`; no `version`, `signed_by` or `signed_at`; optional `against_version` (the signed version it would replace) and `written_by: agent`. The agent MUST NOT set `status` to anything but `proposed`. The analyst records the outcome by setting `status` to `accepted` or `dismissed` (and signing `thesis.md` if accepted).
+### 3.2 Thesis proposals (`proposals/<date>-thesis-proposal-<mandate-slug>.md`)
+
+Same front matter as §3.1 with these differences: `kind: thesis-proposal`; `status: proposed`; no `version`, `signed_by` or `signed_at`; no `citations_at_signing`; optional `against_version` (the signed version it would replace) and `written_by: agent`. The agent MUST NOT set `status` to anything but `proposed`. The analyst records the outcome by setting `status` to `accepted` or `dismissed` (and signing `thesis.md` if accepted), with an optional `dismiss_reason`.
+
+The file name always carries the Mandate, even when the Dossier has only one. Readers MUST also accept the older name `<date>-thesis-proposal.md`; its `mandate` field says which Mandate it is for.
+
+The agent also writes:
+- `objection`, always;
+- `questions`, always: everything it needs the analyst to decide or look up, with `status: open`. The list is empty when there is nothing to ask. A question MUST NOT appear only in the chat reply. When it revises a signed Thesis, it copies the earlier questions with their answers, reads them, and doesn't ask the same thing again;
+- `suggested: true` on every Pillar or Kill criterion whose threshold it chose itself, instead of taking it from the Mandate or the analyst. Editing or confirming the item removes the flag, and signing accepts and removes any that are left.
 
 ### 3.3 Update Proposals (`proposals/<date>-update-<slug>.md`)
 
@@ -272,7 +299,7 @@ The body gives the evidence (cited) and the reasoning, in a few paragraphs. "No 
 
 ### 3.4 Decision proposals (`proposals/<date>-decision-<action>.md`)
 
-Same front matter as a Decision record (§3.5) with `kind: decision-proposal` and `status: proposed`, and no `signed_by`/`signed_at`.
+Same front matter as a Decision record (§3.5) with `kind: decision-proposal` and `status: proposed`, and no `signed_by`, `signed_at` or `citations_at_signing`. The outcome is recorded as in §3.2.
 
 ### 3.5 Decision records (`decisions/<date>-<action>.md`)
 
@@ -290,10 +317,17 @@ thesis_version: 3                  # the signed version acted on
 status: signed
 signed_by: analyst
 signed_at: 2026-11-25T10:00:00Z
+citations_at_signing: { broken: 0, to_check: 0, unreachable: 0, cannot_check: 14 }   # optional, as in §3.1
+replaces: decisions/2026-11-24-buy.md   # optional: the Decision this one corrects
 ---
 ```
 
 The body is the rationale, citing the Thesis Pillars by id and any figures (§4). Only the analyst writes `decisions/`.
+
+- **Date:** the date in the file name is the day the analyst decided, which may be earlier than `signed_at`. A second Decision with the same action on the same day gets `-2`, then `-3`.
+- **Thesis:** every action needs a signed Thesis, and `thesis_version` is the version live when the Decision is signed. Only `watch` may be logged without one: `thesis` then names the newest Thesis proposal, and `thesis_version` is left out.
+- **Against the verdict:** a Decision that goes against the Thesis's verdict is allowed. A tool that signs for the analyst SHOULD warn about it. Citations are handled as in §3.1.
+- **Corrections:** a signed Decision is never edited and has no versions. A mistake is corrected with a new Decision that names the old one in `replaces`. The old file stays, and tools show it as replaced.
 
 ### 3.6 Methods and Mandates
 
@@ -313,6 +347,21 @@ playbooks:                         # run in this order
 ```
 
 Playbook paths are relative to `methods/`. A Playbook file has front matter `kind: playbook`, `name`, optional `theme`, and the Playbook prompt as its body. `mandates/<mandate-slug>.md` has front matter `kind: mandate`, `name` and the lens as its body.
+
+### 3.7 The analyst's drafts (`drafts/`)
+
+An unsigned draft is the analyst's own work in progress. The agent MAY read it and MUST NOT write it.
+
+| File | Content |
+|---|---|
+| `drafts/thesis-<mandate-slug>.md` | The draft of the next Thesis version for one Mandate. At most one per Dossier and Mandate |
+| `drafts/decision-<date>-<action>.md` | The draft of one Decision |
+
+A draft has the front matter of the file it will become, with `kind: thesis-draft` or `kind: decision-draft`, `status: draft`, and no `signed_by`, `signed_at` or `citations_at_signing`. Fields MAY be missing until it is signed. It may also have:
+- `from_proposal`: the proposal it was made from, relative to the Dossier folder. The proposal itself stays as the agent wrote it, apart from its `status`;
+- `against_version`: the signed Thesis version it started from.
+
+Signing removes the draft. Discarding it leaves the proposal `proposed`. A new proposal never changes an existing draft.
 
 ---
 
@@ -486,12 +535,12 @@ When text moves from one file to another (Thesis from a proposal, memo from note
 | `dossiers/*/notes/**`, `calcs/**`, `model/**`, `memos/**` | read, write | read, write |
 | `dossiers/*/proposals/**` | read, write (always `status: proposed`) | read, set `status` |
 | `dossiers/*/events.md` | read, write | read, write |
-| `dossiers/*/thesis*.md`, `history/**`, `decisions/**` | read | read, write |
+| `dossiers/*/thesis*.md`, `history/**`, `drafts/**`, `decisions/**` | read | read, write |
 | `dossiers/*/field-notes/**` | read | read, write |
 | `dossiers/*/field-notes/private/**` | **none** | read, write |
 
 Rules:
-1. **Agent proposes, analyst signs.** The agent writes only proposals. It never creates or edits `thesis.md`, `thesis-*.md`, `history/` or `decisions/`, and never sets a proposal's `status` past `proposed`. A change the agent wants in a signed file is an Update Proposal.
+1. **Agent proposes, analyst signs.** The agent writes only proposals. It never creates or edits `thesis.md`, `thesis-*.md`, `history/`, `drafts/` or `decisions/`, and never sets a proposal's `status` past `proposed`. A change the agent wants in a signed file is an Update Proposal.
 2. When a write is refused (a permission rule, a read-only file), the agent stops and reports it. It never routes around the rule (another path, a shell command, a different tool).
 3. Every file the agent writes says so: `written_by: agent` in front matter (notes, proposals) or by its location (`calcs/`, `events.md`).
 

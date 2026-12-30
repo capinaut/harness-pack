@@ -89,7 +89,7 @@ research/
 └── dossiers/MICB/
     ├── dossier.md  thesis.md (signed, yours)  events.md
     ├── notes/  calcs/  proposals/  memos/  model/  (agent writes)
-    └── decisions/  field-notes/  history/          (yours)
+    └── drafts/  decisions/  field-notes/  history/ (yours)
 ```
 
 Every figure carries a footnote marker. The footnote holds the provider's `source` block as `key=value` fields in a fixed order, and a computed figure cites its row in the calc file:
