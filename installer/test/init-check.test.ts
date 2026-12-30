@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { checkPath, validateSourceBlock } from '../src/check.ts';
 import { contentRoot } from '../src/content.ts';
@@ -39,6 +39,8 @@ test('init: every Claude Code path rule is anchored, and the analyst-only paths 
     'Write(/dossiers/*/thesis*.md)',
     'Edit(/dossiers/*/thesis*.md)',
     'Write(/dossiers/*/decisions/**)',
+    'Write(/dossiers/*/drafts/**)',
+    'Edit(/dossiers/*/drafts/**)',
     'Write(/methods/**)',
     'Write(/notes/**)',
     'Read(/dossiers/*/field-notes/private/**)',
@@ -104,6 +106,27 @@ test('check: source block grammar', () => {
   bad('provider=ceewire; doc="unclosed', /unclosed quote/);
   bad('ceewire · as filed · MICB Annual Report', /expected/);
   bad('calc=calcs/x.md', /calc must look like/);
+});
+
+test('check: accepts drafts, and a watch Decision without a signed Thesis', (t) => {
+  const dir = tempDir(t);
+  cpSync(join(repo, 'examples', 'research'), dir, { recursive: true });
+  const dossier = join(dir, 'dossiers', 'EXB');
+  const write = (path: string, frontMatter: string[]) => {
+    mkdirSync(dirname(join(dossier, path)), { recursive: true });
+    writeFileSync(join(dossier, path), ['---', ...frontMatter, '---', '', 'Text.', ''].join('\n'));
+  };
+  write('drafts/thesis-quality-value.md', ['kind: thesis-draft', 'company: EXB', 'mandate: mandates/quality-value.md', 'status: draft']);
+  write('drafts/decision-2026-11-26-add.md', ['kind: decision-draft', 'company: EXB', 'action: add', 'status: draft']);
+  const signed = ['company: EXB', 'thesis: proposals/2026-11-21-thesis-proposal.md', 'status: signed', 'signed_by: analyst', 'signed_at: 2026-11-26T10:00:00Z'];
+  write('decisions/2026-11-26-watch.md', ['kind: decision', 'action: watch', ...signed]);
+  assert.deepEqual(checkPath(dir), []);
+
+  write('decisions/2026-11-26-buy.md', ['kind: decision', 'action: buy', ...signed]);
+  write('drafts/thesis-other.md', ['kind: thesis', 'company: EXB']);
+  const messages = checkPath(dir).map((f) => `${f.file}: ${f.message}`);
+  assert.ok(messages.some((m) => /2026-11-26-buy\.md: decision: missing "thesis_version"/.test(m)), messages.join('\n'));
+  assert.ok(messages.some((m) => /thesis-other\.md: kind "thesis" doesn't belong in drafts\//.test(m)), messages.join('\n'));
 });
 
 test('check: catches broken citations and calc trails in a Dossier', (t) => {
