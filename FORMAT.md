@@ -209,6 +209,8 @@ objection:                         # the best argument against the verdict
 questions:                         # what the agent asked, and what the analyst answered
   - id: q1
     question: Is a 13.8% ROTCE without one-off gains enough for this verdict?
+    assumed: Yes, because it clears the Mandate's 13% hurdle
+    changes_verdict: true          # another answer could change the verdict
     answer: Yes at this price. I would want 15% to add.
     status: answered               # answered | skipped | open
     answered_at: 2026-11-24
@@ -237,7 +239,7 @@ citations_at_signing: { broken: 0, to_check: 0, unreachable: 0, cannot_check: 19
 | `catalysts` | yes | List of `{id, event, expected, cites?}`. Ids `k1`, `k2`, …; `expected` is a date, a month (`2027-04`) or text |
 | `kill_criteria` | yes | List of `{id, condition, status, cites?}`. Ids `x1`, `x2`, …; `status` is `clear`, `watch` or `triggered` |
 | `objection` | no | `{text, cites?}`: the strongest argument against the verdict that could be right today. A Kill criterion is a testable condition; this is an argument |
-| `questions` | no | List of `{id, question, answer?, status, answered_at?}`. Ids `q1`, `q2`, …; `status` is `answered`, `skipped` or `open`. Skipped and open questions are kept, and all of them carry over to the next version |
+| `questions` | no | List of `{id, question, assumed?, changes_verdict?, answer?, status, answered_at?}`. Ids `q1`, `q2`, …; `assumed` is what the agent took as the answer while drafting; `status` is `answered`, `skipped` or `open`. Skipped and open questions are kept, and all of them carry over to the next version |
 | `based_on` | yes | Paths, relative to the Dossier folder, of the notes and proposals the Thesis rests on |
 | `research_cutoff` | no | The date up to which the research looked, normally the date of the session that drafted it. It isn't the date of the newest evidence. Monitoring treats later Events as new |
 | `signed_by`, `signed_at` | yes | Who signed (`analyst` in `capinaut.yaml` when set) and when |
@@ -262,7 +264,7 @@ The file name always carries the Mandate, even when the Dossier has only one. Re
 
 The agent also writes:
 - `objection`, always;
-- `questions`, always: everything it needs the analyst to decide or look up, with `status: open`. The list is empty when there is nothing to ask. A question MUST NOT appear only in the chat reply. When it revises a signed Thesis, it copies the earlier questions with their answers, reads them, and doesn't ask the same thing again;
+- `questions`, always: everything it needs the analyst to decide or look up, with `status: open`, `assumed` and `changes_verdict`. It finishes the proposal on those assumptions instead of waiting for an answer. The list is empty when there is nothing to ask. A question MUST NOT appear only in the chat reply. When it revises a signed Thesis, it copies the earlier questions with their answers, reads them, and doesn't ask the same thing again;
 - `suggested: true` on every Pillar or Kill criterion whose threshold it chose itself, instead of taking it from the Mandate or the analyst. Editing or confirming the item removes the flag, and signing accepts and removes any that are left.
 
 ### 3.3 Update Proposals (`proposals/<date>-update-<slug>.md`)
