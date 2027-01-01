@@ -254,7 +254,7 @@ The prose below the front matter is the case in plain words, the main risks and 
 A tool that signs for the analyst:
 - MUST refuse when there is no `mandate`, no `verdict`, no Pillar, no Kill criterion or no `valuation` (a `null` `fair_value` with the reason in prose counts as a valuation);
 - MUST NOT refuse because of citations. It MUST show the analyst which are broken, to check or unreachable, and get an explicit confirmation before signing with them. It records the counts in `citations_at_signing`;
-- SHOULD warn when `objection` is empty, or when the signed version changed since the draft began.
+- SHOULD warn when `objection` is empty, when the signed version changed since the draft began, or when the prose states a different verdict or conviction than the front matter.
 
 ### 3.2 Thesis proposals (`proposals/<date>-thesis-proposal-<mandate-slug>.md`)
 
@@ -328,6 +328,7 @@ The body is the rationale, citing the Thesis Pillars by id and any figures (§4)
 
 - **Date:** the date in the file name is the day the analyst decided, which may be earlier than `signed_at`. A second Decision with the same action on the same day gets `-2`, then `-3`.
 - **Thesis:** every action needs a signed Thesis, and `thesis_version` is the version live when the Decision is signed. Only `watch` may be logged without one: `thesis` then names the newest Thesis proposal, and `thesis_version` is left out.
+- **Signing:** a tool that signs for the analyst MUST refuse a Decision with no `action`, no reason in the body, or no `size`. `hold` and `watch` need no `size`.
 - **Against the verdict:** a Decision that goes against the Thesis's verdict is allowed. A tool that signs for the analyst SHOULD warn about it. Citations are handled as in §3.1.
 - **Corrections:** a signed Decision is never edited and has no versions. A mistake is corrected with a new Decision that names the old one in `replaces`. The old file stays, and tools show it as replaced.
 
